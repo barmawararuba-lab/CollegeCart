@@ -13,6 +13,11 @@ import com.collegecart.exception.DuplicateResourceException;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<String> handleConflict(ConflictException exception) {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(exception.getMessage());
+    }
+
         @ExceptionHandler(DuplicateResourceException.class)
         public ResponseEntity<String> handleDuplicateResource(
                 DuplicateResourceException exception) {

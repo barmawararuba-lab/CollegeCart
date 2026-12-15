@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useAuth } from '../../context/AuthContext'
+import { vendorAccess } from '../../utils/roles'
 import Avatar from '../../components/ui/Avatar'
 import { StatusBadge } from '../../components/ui/Badge'
 import Button from '../../components/ui/Button'
@@ -28,13 +30,9 @@ import {
   isWithinLastDays,
 } from '../../utils/format'
 import OrderDetailsModal from './OrderDetailsModal'
-
-// Placeholder for the signed-in vendor until authentication is wired up.
-const SHOP = {
-  name: 'Campus Corner Stationery',
-  location: 'Student Centre, Shop 4',
-  owner: 'Meera',
-}
+import { verifyOrderPickupOtp } from '../../api/vendorApi'
+import { formatOrderReference, formatOrderReferences } from '../../utils/orderReference'
+import { COMPLETED_ORDER_VALUE_LABEL, completedOrderValue } from '../../utils/vendorDashboardMetrics.js'
 
 function plural(count, singular) {
   return count === 1 ? singular : `${singular}s`
@@ -43,6 +41,7 @@ function plural(count, singular) {
 export default function VendorDashboard({ navigate }) {
   const { products, orders, loading, error, reload, changeOrderStatus } =
     useAppData()
+  const { user } = useAuth()
   const { toast } = useToast()
 
   const [detailsId, setDetailsId] = useState(null)
@@ -52,6 +51,16 @@ export default function VendorDashboard({ navigate }) {
 
   if (loading) return <PageSkeleton />
   if (error) return <ErrorState message={error} onRetry={reload} />
+
+  const formattedReferences = formatOrderReferences(orders.map((order) => ({
+    value: order.orderNumber,
+    vendorOrderId: order.id,
+  })))
+  const referenceByOrderId = new Map(orders.map((order, index) => [
+    String(order.id), formattedReferences[index],
+  ]))
+  const getOrderReference = (order) => referenceByOrderId.get(String(order.id))
+    || formatOrderReference(order.orderNumber, order.id)
 
   const pendingOrders = orders
     .filter((order) => order.status === ORDER_STATUS.PENDING)
@@ -73,9 +82,7 @@ export default function VendorDashboard({ navigate }) {
   const weekOrders = orders.filter((order) =>
     isWithinLastDays(order.placedAt, 7),
   )
-  const collectedThisWeek = weekOrders
-    .filter((order) => order.status === ORDER_STATUS.COMPLETED)
-    .reduce((sum, order) => sum + order.total, 0)
+  const completedValueThisWeek = completedOrderValue(weekOrders)
 
   const recentOrders = [...orders]
     .sort((a, b) => new Date(b.placedAt) - new Date(a.placedAt))
@@ -84,7 +91,6 @@ export default function VendorDashboard({ navigate }) {
   const activeOrder = detailsId
     ? orders.find((order) => order.id === detailsId) || null
     : null
-  const pickupNote = pendingOrders[0]?.pickupNote ?? SHOP.location
 
   const attentionItems = [
     pendingOrders.length
@@ -118,8 +124,19 @@ export default function VendorDashboard({ navigate }) {
     await updateStatus(
       order,
       nextStatus,
-      `Order ${order.id} moved to ${nextStatus.toLowerCase()}.`,
+      `Order ${getOrderReference(order)} moved to ${nextStatus.toLowerCase()}.`,
     )
+  }
+
+  async function handleVerifyPickup(order, otp) {
+    setBusyId(order.id)
+    try {
+      const result = await verifyOrderPickupOtp(order.id, otp)
+      if (!result.verified) throw new Error(result.message || 'Pickup OTP was rejected.')
+      toast.success(`Pickup verified for ${getOrderReference(order)}.`)
+      try { await reload() } catch { /* Verification already completed; the modal reports the committed result. */ }
+      return result
+    } finally { setBusyId(null) }
   }
 
   async function handleReject() {
@@ -127,7 +144,7 @@ export default function VendorDashboard({ navigate }) {
     const success = await updateStatus(
       rejectTarget.order,
       ORDER_STATUS.CANCELLED,
-      `Order ${rejectTarget.order.id} was rejected and cancelled.`,
+      `Order ${getOrderReference(rejectTarget.order)} was rejected and cancelled.`,
     )
     if (success) setRejectTarget(null)
   }
@@ -137,7 +154,7 @@ export default function VendorDashboard({ navigate }) {
     const success = await updateStatus(
       cancelTarget.order,
       ORDER_STATUS.CANCELLED,
-      `Order ${cancelTarget.order.id} was cancelled.`,
+      `Order ${getOrderReference(cancelTarget.order)} was cancelled.`,
     )
     if (success) setCancelTarget(null)
   }
@@ -153,14 +170,15 @@ export default function VendorDashboard({ navigate }) {
   }
 
   return (
-    <div className="page">
+    <div className="page vendor-dashboard">
       <header className="dash-header">
         <div className="dash-heading">
           <p className="dash-eyebrow">
-            {SHOP.name} · {SHOP.location}
+            <span className="vendor-account-email">{user?.email || 'Vendor workspace'}</span>{' '}
+            <StatusBadge status={vendorAccess(user?.approvalStatus) === 'approved' ? 'Approved' : 'Pending'} kind="vendor" />
           </p>
           <h1 className="page-title">
-            {getTimeGreeting()}, {SHOP.owner}
+            {getTimeGreeting()}, {user?.fullName || user?.name || 'Vendor'}
           </h1>
           <p className="page-subtitle">{summary}</p>
           <p className="dash-meta">
@@ -171,20 +189,9 @@ export default function VendorDashboard({ navigate }) {
             </span>
             <span className="dash-sep" aria-hidden="true" />
             <span>
-              <strong>{formatCurrency(collectedThisWeek)}</strong> collected
+              <strong>{formatCurrency(completedValueThisWeek)}</strong> {COMPLETED_ORDER_VALUE_LABEL}
             </span>
           </p>
-        </div>
-        <div className="page-actions">
-          <Button
-            variant="secondary"
-            onClick={() => navigate('/vendor/products')}
-          >
-            Manage products
-          </Button>
-          <Button variant="primary" onClick={() => navigate('/vendor/orders')}>
-            Order queue
-          </Button>
         </div>
       </header>
 
@@ -242,14 +249,6 @@ export default function VendorDashboard({ navigate }) {
                 Ordered oldest first, so the longest wait is handled first.
               </p>
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              iconRight="arrowRight"
-              onClick={() => navigate('/vendor/orders')}
-            >
-              Order queue
-            </Button>
           </div>
 
           {pendingOrders.length ? (
@@ -262,7 +261,7 @@ export default function VendorDashboard({ navigate }) {
                   <li className="pending-row" key={order.id}>
                     <div className="pending-main">
                       <div className="pending-top">
-                        <span className="order-id">{order.id}</span>
+                        <span className="order-id">{getOrderReference(order)}</span>
                         <span
                           className={`pending-wait ${isSlow ? 'is-slow' : ''}`.trim()}
                         >
@@ -273,12 +272,12 @@ export default function VendorDashboard({ navigate }) {
                         </span>
                       </div>
                       <div className="pending-customer">
-                        <Avatar name={order.customer.name} size="sm" />
+                        <Avatar name={order.customer?.name || 'Student details unavailable'} size="sm" />
                         <span className="pending-name">
-                          {order.customer.name}
+                          {order.customer?.name || 'Student details unavailable'}
                         </span>
                         <span className="pending-roll">
-                          {order.customer.rollNo}
+                          {order.customer?.rollNo || ''}
                         </span>
                       </div>
                       <ul className="pending-items">
@@ -332,11 +331,7 @@ export default function VendorDashboard({ navigate }) {
             />
           )}
 
-          {pendingOrders.length ? (
-            <div className="card-foot">
-              <span>Pickup point: {pickupNote}</span>
-            </div>
-          ) : null}
+
         </section>
 
         <section className="card" aria-label="Low stock products">
@@ -435,26 +430,26 @@ export default function VendorDashboard({ navigate }) {
                   return (
                     <tr key={order.id}>
                       <td data-label="Order">
-                        <div className="cell-main order-id">{order.id}</div>
+                        <div className="cell-main order-id">{getOrderReference(order)}</div>
                         <div className="cell-sub">
                           {formatRelativeTime(order.placedAt)}
                         </div>
                       </td>
                       <td data-label="Student">
                         <div className="customer-cell">
-                          <Avatar name={order.customer.name} size="sm" />
+                          <Avatar name={order.customer?.name || 'Student details unavailable'} size="sm" />
                           <div>
                             <div className="cell-main">
                               {order.customer.name}
                             </div>
                             <div className="cell-sub">
-                              {order.customer.rollNo}
+                              {order.customer?.rollNo || ''}
                             </div>
                           </div>
                         </div>
                       </td>
                       <td data-label="Items">
-                        <div className="cell-main">{order.items[0].name}</div>
+                        <div className="cell-main">{order.items[0]?.name || 'Order items unavailable'}</div>
                         <div className="cell-sub">
                           {totalQty} {plural(totalQty, 'item')}
                           {order.items.length > 1
@@ -470,15 +465,17 @@ export default function VendorDashboard({ navigate }) {
                       </td>
                       <td className="table-actions">
                         <div className="cell-actions">
-                          <button
-                            type="button"
-                            className="btn-icon"
-                            title="View order details"
-                            aria-label={`View order ${order.id}`}
-                            onClick={() => setDetailsId(order.id)}
-                          >
-                            <Icon name="eye" size={16} />
-                          </button>
+                          {order.status !== ORDER_STATUS.PENDING ? (
+                            <button
+                              type="button"
+                              className="btn-icon"
+                              title="View order details"
+                              aria-label={`View order ${order.id}`}
+                              onClick={() => setDetailsId(order.id)}
+                            >
+                              <Icon name="eye" size={16} />
+                            </button>
+                          ) : null}
 
                           {order.status === ORDER_STATUS.PENDING ? (
                             <Button
@@ -525,18 +522,20 @@ export default function VendorDashboard({ navigate }) {
         ) : null}
       </section>
 
-      <OrderDetailsModal
+        <OrderDetailsModal
         order={activeOrder}
+        shortReference={activeOrder ? getOrderReference(activeOrder) : null}
         busy={busyId === activeOrder?.id}
         onClose={() => setDetailsId(null)}
         onAdvance={handleAdvance}
         onReject={openReject}
         onCancel={openCancel}
+        onVerifyPickup={handleVerifyPickup}
       />
 
       <ConfirmDialog
         open={Boolean(rejectTarget)}
-        title={`Reject order ${rejectTarget?.order.id ?? ''}?`}
+        title={`Reject order ${rejectTarget ? getOrderReference(rejectTarget.order) : ''}?`}
         message={
           <>
             This will cancel the order for{' '}
@@ -555,7 +554,7 @@ export default function VendorDashboard({ navigate }) {
 
       <ConfirmDialog
         open={Boolean(cancelTarget)}
-        title={`Cancel order ${cancelTarget?.order.id ?? ''}?`}
+        title={`Cancel order ${cancelTarget ? getOrderReference(cancelTarget.order) : ''}?`}
         message={
           <>
             Cancel this order for{' '}

@@ -16,6 +16,9 @@ public interface VendorOrderRepository extends JpaRepository<VendorOrder, Long> 
     Optional<VendorOrder> findByIdAndVendorProfileId(Long id, Long vendorProfileId);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<VendorOrder> findByIdAndCheckoutOrderStudentId(Long id, Long studentId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select vendorOrder from VendorOrder vendorOrder "
             + "where vendorOrder.id = :id and vendorOrder.vendorProfile.id = :vendorProfileId")
     Optional<VendorOrder> findByIdAndVendorProfileIdForUpdate(

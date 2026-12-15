@@ -5,7 +5,6 @@ import {
 } from '../constants'
 import { MOCK_LATENCY_MS } from './config'
 import {
-  initialActivities,
   initialOrders,
   initialPlatformStats,
   initialProducts,
@@ -16,7 +15,6 @@ const store = {
   products: initialProducts,
   orders: initialOrders,
   vendors: initialVendors,
-  activities: initialActivities,
   platform: initialPlatformStats,
 }
 
@@ -168,12 +166,4 @@ export async function mockDecideVendorApplication(id, decision, reason) {
 export async function mockGetPlatformStats() {
   await wait()
   return clone(store.platform)
-}
-
-export async function mockGetActivities() {
-  await wait()
-  const sorted = [...store.activities].sort(
-    (a, b) => new Date(b.createdAt) - new Date(a.createdAt),
-  )
-  return clone(sorted)
 }

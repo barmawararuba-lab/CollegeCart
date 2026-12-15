@@ -5,6 +5,7 @@ import Modal from '../../components/ui/Modal'
 import Icon from '../../components/Icon'
 import { PRODUCT_CATEGORIES } from '../../constants'
 import { validateImageFile, validateProduct } from '../../utils/validation'
+import { uploadVendorProductImage } from '../../api/studentListingsApi'
 
 const EMPTY_FORM = {
   name: '',
@@ -38,6 +39,7 @@ export default function ProductFormModal({
   const [imageError, setImageError] = useState('')
   const [submitError, setSubmitError] = useState('')
   const [saving, setSaving] = useState(false)
+  const [uploadingImage, setUploadingImage] = useState(false)
   const fileInputRef = useRef(null)
 
   function updateField(field, value) {
@@ -51,7 +53,7 @@ export default function ProductFormModal({
     setSubmitError('')
   }
 
-  function handleImageChange(event) {
+  async function handleImageChange(event) {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
@@ -63,17 +65,15 @@ export default function ProductFormModal({
     }
 
     setImageError('')
-    const reader = new FileReader()
-    reader.onload = () => {
-      setValues((previous) => ({
-        ...previous,
-        image: typeof reader.result === 'string' ? reader.result : null,
-      }))
+    setUploadingImage(true)
+    try {
+      const url = await uploadVendorProductImage(file)
+      setValues((previous) => ({ ...previous, image: url }))
+    } catch (error) {
+      setImageError(error.message || 'Could not upload this image.')
+    } finally {
+      setUploadingImage(false)
     }
-    reader.onerror = () => {
-      setImageError('We could not read that image. Please try another file.')
-    }
-    reader.readAsDataURL(file)
   }
 
   async function handleSubmit(event) {
@@ -119,7 +119,7 @@ export default function ProductFormModal({
             type="submit"
             form="product-form"
             variant="primary"
-            disabled={saving}
+            disabled={saving || uploadingImage}
             icon={saving ? undefined : 'check'}
           >
             {saving

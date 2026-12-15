@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -107,7 +108,7 @@ class CartServiceTests {
     void createsCartAndAddsNewProduct() {
         Product product = product(100L, "Notebook", "4.25", 5, true);
         when(productRepository.findById(100L)).thenReturn(Optional.of(product));
-        when(cartRepository.findByUserId(10L)).thenReturn(Optional.empty());
+        when(cartRepository.findByUserIdForUpdate(10L)).thenReturn(Optional.empty());
         when(cartRepository.save(any(Cart.class))).thenAnswer(invocation -> {
             Cart savedCart = invocation.getArgument(0);
             savedCart.setId(20L);
@@ -264,7 +265,8 @@ class CartServiceTests {
     }
 
     private void givenCart() {
-        when(cartRepository.findByUserId(10L)).thenReturn(Optional.of(cart));
+        lenient().when(cartRepository.findByUserId(10L)).thenReturn(Optional.of(cart));
+        lenient().when(cartRepository.findByUserIdForUpdate(10L)).thenReturn(Optional.of(cart));
     }
 
     private List<CartItem> stubItemSaveAndCartListing() {

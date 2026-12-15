@@ -1,40 +1,93 @@
-/**
- * Admin API service.
- *
- * Spring Boot endpoints used when USE_MOCK_API is false:
- *   GET   /admin/stats
- *   GET   /admin/vendor-applications
- *   PATCH /admin/vendor-applications/{id}   body: { decision, reason }
- *   GET   /admin/activities
- */
 import { request } from './client'
-import { USE_MOCK_API } from './config'
-import {
-  mockDecideVendorApplication,
-  mockGetActivities,
-  mockGetPlatformStats,
-  mockGetVendorApplications,
-} from './mockApi'
 
-export function getPlatformStats() {
-  if (USE_MOCK_API) return mockGetPlatformStats()
-  return request('/admin/stats')
+export async function getPlatformStats() {
+  return null
 }
 
-export function getVendorApplications() {
-  if (USE_MOCK_API) return mockGetVendorApplications()
-  return request('/admin/vendor-applications')
+export async function getVendorApplications() {
+  const vendors = await request('/admin/vendors/pending')
+  return (Array.isArray(vendors) ? vendors : []).map(mapVendor)
 }
 
-export function decideVendorApplication(id, decision, reason = null) {
-  if (USE_MOCK_API) return mockDecideVendorApplication(id, decision, reason)
-  return request(`/admin/vendor-applications/${id}`, {
+export async function getAllVendors() {
+  const vendors = await request('/admin/vendors')
+  return (Array.isArray(vendors) ? vendors : []).map(mapVendor)
+}
+
+function mapVendor(vendor) {
+  return {
+    id: vendor.vendorProfileId,
+    userId: vendor.userId,
+    ownerName: vendor.fullName || '—',
+    email: vendor.email || '—',
+    phoneNumber: vendor.phoneNumber || null,
+    shopName: vendor.shopName || 'Unnamed shop',
+    description: vendor.shopDescription || '',
+    category: null,
+    submittedAt: vendor.submittedAt || null,
+    reviewedAt: vendor.reviewedAt || null,
+    reviewerName: vendor.reviewerName || null,
+    reviewerEmail: vendor.reviewerEmail || null,
+    rejectionReason: vendor.rejectionReason || null,
+    currentRevisionNumber: vendor.currentRevisionNumber || null,
+    legacyImport: Boolean(vendor.legacyImport),
+    campusLocation: vendor.shopAddress || '—',
+    status: String(vendor.approvalStatus || 'PENDING')
+      .toLowerCase()
+      .replace(/^./, (letter) => letter.toUpperCase()),
+  }
+}
+
+export async function getVendorRevisions(id) {
+  const revisions = await request(`/admin/vendors/${id}/revisions`)
+  return Array.isArray(revisions) ? revisions : []
+}
+
+export async function decideVendorApplication(id, decision, reason = null) {
+  const action =
+    String(decision).toLowerCase() === 'approved' ? 'approve' : 'reject'
+
+  await request(`/admin/vendors/${id}/${action}`, {
     method: 'PATCH',
-    body: { decision, reason },
+    ...(action === 'reject' ? { body: { reason } } : {}),
   })
+
+  return { id, status: decision }
 }
 
-export function getActivities() {
-  if (USE_MOCK_API) return mockGetActivities()
-  return request('/admin/activities')
+export async function getActivities() {
+  const activities = await request('/admin/activities')
+  return Array.isArray(activities)
+    ? activities.map((activity) => ({
+        ...activity,
+        title: activity.description,
+        type: String(activity.type || '').toLowerCase(),
+      }))
+    : []
+}
+
+export async function getAdminUsers() {
+  const users = await request('/admin/users')
+  return Array.isArray(users) ? users.map((user) => ({
+    id: user.userId,
+    name: user.fullName || '—',
+    email: user.email || '—',
+    phoneNumber: user.phoneNumber || null,
+    role: String(user.role || '').toLowerCase(),
+    active: Boolean(user.active),
+    createdAt: user.createdAt || null,
+  })) : []
+}
+
+export async function setAdminUserActive(id, active) {
+  return request(`/admin/users/${id}/${active ? 'activate' : 'deactivate'}`, { method: 'PATCH' })
+}
+export async function getAdminProducts() {
+  const products = await request('/admin/products')
+  return Array.isArray(products) ? products : []
+}
+
+export async function getAdminOrders() {
+  const orders = await request('/admin/orders')
+  return Array.isArray(orders) ? orders : []
 }

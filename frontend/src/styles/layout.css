@@ -293,19 +293,25 @@
   align-items: center;
   gap: 10px;
   padding-left: 20px;
+  min-width: 0;
   border-left: 1px solid var(--border);
 }
 
 .topbar-user-meta {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  max-width: 180px;
   line-height: 1.35;
 }
 
 .topbar-user-name {
+  overflow: hidden;
   color: var(--ink);
   font-size: 12.5px;
   font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .topbar-user-role {
@@ -316,6 +322,7 @@
 .app-content {
   flex: 1;
   width: 100%;
+  min-width: 0;
   max-width: 1400px;
   margin: 0 auto;
   padding: 40px;
@@ -344,10 +351,11 @@
 
 .page-title {
   color: var(--ink);
-  font-size: 30px;
+  font-size: clamp(23px, 2.2vw, 30px);
   font-weight: 700;
   letter-spacing: -0.035em;
   line-height: 1.15;
+  overflow-wrap: anywhere;
 }
 
 .page-subtitle {
@@ -356,6 +364,7 @@
   color: var(--muted);
   font-size: 13.5px;
   line-height: 1.55;
+  overflow-wrap: anywhere;
 }
 
 .page-actions {
@@ -457,3 +466,66 @@
     display: none;
   }
 }
+
+.topbar-collapse { display: none; }
+.topbar-logout {
+  flex: 0 0 auto;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--brand-700);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.topbar-logout:hover {
+  background: var(--surface-muted);
+  color: var(--ink);
+}
+
+.topbar-logout:focus-visible {
+  outline: 2px solid var(--brand-500);
+  outline-offset: 2px;
+}
+.app-shell.sidebar-collapsed .sidebar { width: 72px; }
+.app-shell.sidebar-collapsed .app-main { margin-left: 72px; }
+.app-shell.sidebar-collapsed .sidebar-brand { justify-content: center; padding-right: 12px; padding-left: 12px; }
+.app-shell.sidebar-collapsed .brand-text,
+.app-shell.sidebar-collapsed .sidebar-role-wrap,
+.app-shell.sidebar-collapsed .nav-label,
+.app-shell.sidebar-collapsed .nav-link > span:not(.nav-count),
+.app-shell.sidebar-collapsed .account-meta,
+.app-shell.sidebar-collapsed .sidebar-switch { display: none; }
+.app-shell.sidebar-collapsed .sidebar-nav { padding-right: 10px; padding-left: 10px; }
+.app-shell.sidebar-collapsed .nav-link { justify-content: center; padding: 11px 8px; }
+.app-shell.sidebar-collapsed .nav-count { position: absolute; margin: -22px 0 0 22px; min-width: 16px; padding: 0 4px; }
+.app-shell.sidebar-collapsed .sidebar-footer { align-items: center; padding-right: 8px; padding-left: 8px; }
+@media (max-width: 1024px) {
+  .app-shell.sidebar-collapsed .sidebar { width: var(--sidebar-width); }
+  .app-shell.sidebar-collapsed .app-main { margin-left: 0; }
+  .app-shell.sidebar-collapsed .sidebar-brand { justify-content: flex-start; padding: 26px 20px 20px; }
+  .app-shell.sidebar-collapsed .brand-text,
+  .app-shell.sidebar-collapsed .sidebar-role-wrap,
+  .app-shell.sidebar-collapsed .nav-label,
+  .app-shell.sidebar-collapsed .nav-link > span:not(.nav-count),
+  .app-shell.sidebar-collapsed .account-meta,
+  .app-shell.sidebar-collapsed .sidebar-switch { display: initial; }
+  .app-shell.sidebar-collapsed .sidebar-nav { padding: 0 12px 20px; }
+  .app-shell.sidebar-collapsed .nav-link { justify-content: flex-start; padding: 9px 10px; }
+  .app-shell.sidebar-collapsed .sidebar-footer { align-items: stretch; padding: 16px 20px 22px; }
+}
+@media (max-width: 640px) {
+  .role-admin .topbar-collapse { display: none; }
+  .role-admin .topbar-logout { padding: 6px 0; font-size: 11px; }
+}
+.topbar-search { position: relative; display: flex; align-items: center; gap: 8px; width: min(240px, 24vw); height: 34px; padding: 0 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); color: var(--soft); }
+.topbar-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--ink); font-size: 11.5px; }
+.topbar-search input::placeholder { color: var(--soft); }
+.topbar-search-results { position: absolute; top: calc(100% + 7px); left: 0; z-index: 40; width: 100%; padding: 5px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); box-shadow: var(--shadow-md); }
+.topbar-search-results button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 8px; border: 0; border-radius: 3px; background: transparent; color: var(--text); text-align: left; font-size: 11.5px; cursor: pointer; }
+.topbar-search-results button:hover { background: var(--surface-muted); color: var(--ink); }
+@media (max-width: 760px) { .role-admin .topbar-search { width: 32px; padding: 0 8px; } .role-admin .topbar-search input { font-size: 0; } .role-admin .topbar-search:focus-within { position: absolute; left: 58px; right: 150px; width: auto; z-index: 35; background: var(--surface); } .role-admin .topbar-search:focus-within input { font-size: 11px; } }
+@media (max-width: 420px) { .role-admin .topbar-search:focus-within { right: 115px; } }

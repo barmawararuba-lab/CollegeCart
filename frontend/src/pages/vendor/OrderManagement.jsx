@@ -17,6 +17,8 @@ import { useAppData } from '../../context/useAppData'
 import { useToast } from '../../context/useToast'
 import { formatCurrency, formatRelativeTime } from '../../utils/format'
 import OrderDetailsModal from './OrderDetailsModal'
+import { verifyOrderPickupOtp } from '../../api/vendorApi'
+import { formatOrderReference, formatOrderReferences } from '../../utils/orderReference'
 
 const FILTER_OPTIONS = ['All', ...ORDER_STATUS_LIST]
 
@@ -30,6 +32,16 @@ export default function OrderManagement() {
   const [rejectTarget, setRejectTarget] = useState(null)
   const [cancelTarget, setCancelTarget] = useState(null)
   const [busyId, setBusyId] = useState(null)
+
+  const formattedReferences = formatOrderReferences(orders.map((order) => ({
+    value: order.orderNumber,
+    vendorOrderId: order.id,
+  })))
+  const referenceByOrderId = new Map(orders.map((order, index) => [
+    String(order.id), formattedReferences[index],
+  ]))
+  const getOrderReference = (order) => referenceByOrderId.get(String(order.id))
+    || formatOrderReference(order.orderNumber, order.id)
 
   const counts = useMemo(() => {
     const result = { All: orders.length }
@@ -48,9 +60,9 @@ export default function OrderManagement() {
           statusFilter === 'All' || order.status === statusFilter
         const matchesTerm =
           !term ||
-          order.id.toLowerCase().includes(term) ||
-          order.customer.name.toLowerCase().includes(term) ||
-          order.customer.rollNo.toLowerCase().includes(term)
+          (order.orderNumber || order.id).toLowerCase().includes(term) ||
+          (order.customer?.name || '').toLowerCase().includes(term) ||
+          (order.customer?.rollNo || '').toLowerCase().includes(term)
 
         return matchesStatus && matchesTerm
       })
@@ -81,8 +93,19 @@ export default function OrderManagement() {
     await updateStatus(
       order,
       nextStatus,
-      `Order ${order.id} moved to ${nextStatus.toLowerCase()}.`,
+                      `Order ${getOrderReference(order)} moved to ${nextStatus.toLowerCase()}.`,
     )
+  }
+
+  async function handleVerifyPickup(order, otp) {
+    setBusyId(order.id)
+    try {
+      const result = await verifyOrderPickupOtp(order.id, otp)
+      if (!result.verified) throw new Error(result.message || 'Pickup OTP was rejected.')
+      toast.success(`Pickup verified for ${getOrderReference(order)}.`)
+      try { await reload() } catch { /* Verification already completed; the modal reports the committed result. */ }
+      return result
+    } finally { setBusyId(null) }
   }
 
   async function handleReject() {
@@ -90,7 +113,7 @@ export default function OrderManagement() {
     const success = await updateStatus(
       rejectTarget.order,
       ORDER_STATUS.CANCELLED,
-      `Order ${rejectTarget.order.id} was rejected and cancelled.`,
+      `Order ${getOrderReference(rejectTarget.order)} was rejected and cancelled.`,
     )
     if (success) setRejectTarget(null)
   }
@@ -100,7 +123,7 @@ export default function OrderManagement() {
     const success = await updateStatus(
       cancelTarget.order,
       ORDER_STATUS.CANCELLED,
-      `Order ${cancelTarget.order.id} was cancelled.`,
+      `Order ${getOrderReference(cancelTarget.order)} was cancelled.`,
     )
     if (success) setCancelTarget(null)
   }
@@ -119,7 +142,7 @@ export default function OrderManagement() {
   if (error) return <ErrorState message={error} onRetry={reload} />
 
   return (
-    <div className="page">
+    <div className="page vendor-orders-page">
       <PageHeader
         title="Orders"
         subtitle="Accept incoming orders, keep students updated and track pickups."
@@ -178,7 +201,7 @@ export default function OrderManagement() {
               </thead>
               <tbody>
                 {filteredOrders.map((order) => {
-                  const totalQty = order.items.reduce(
+                  const totalQty = (order.items || []).reduce(
                     (sum, item) => sum + item.qty,
                     0,
                   )
@@ -188,30 +211,30 @@ export default function OrderManagement() {
                   return (
                     <tr key={order.id}>
                       <td data-label="Order">
-                        <div className="cell-main order-id">{order.id}</div>
+                        <div className="cell-main order-id">{getOrderReference(order)}</div>
                         <div className="cell-sub">
                           {formatRelativeTime(order.placedAt)}
                         </div>
                       </td>
                       <td data-label="Customer">
                         <div className="customer-cell">
-                          <Avatar name={order.customer.name} size="sm" />
+                          <Avatar name={order.customer?.name || 'Student details unavailable'} size="sm" />
                           <div>
                             <div className="cell-main">
-                              {order.customer.name}
+                              {order.customer?.name || 'Student details unavailable'}
                             </div>
                             <div className="cell-sub">
-                              {order.customer.rollNo}
+                              {order.customer?.rollNo || ''}
                             </div>
                           </div>
                         </div>
                       </td>
                       <td data-label="Items">
-                        <div className="cell-main">{order.items[0].name}</div>
+                        <div className="cell-main">{order.items[0]?.name || 'Order items unavailable'}</div>
                         <div className="cell-sub">
                           {totalQty} item{totalQty === 1 ? '' : 's'}
-                          {order.items.length > 1
-                            ? ` · +${order.items.length - 1} more`
+                          {(order.items || []).length > 1
+                            ? ` · +${(order.items || []).length - 1} more`
                             : ''}
                         </div>
                       </td>
@@ -316,16 +339,18 @@ export default function OrderManagement() {
 
       <OrderDetailsModal
         order={activeOrder}
+        shortReference={activeOrder ? getOrderReference(activeOrder) : null}
         busy={busyId === activeOrder?.id}
         onClose={() => setDetailsId(null)}
         onAdvance={handleAdvance}
         onReject={openReject}
         onCancel={openCancel}
+        onVerifyPickup={handleVerifyPickup}
       />
 
       <ConfirmDialog
         open={Boolean(rejectTarget)}
-        title={`Reject order ${rejectTarget?.order.id ?? ''}?`}
+        title={`Reject order ${rejectTarget ? getOrderReference(rejectTarget.order) : ''}?`}
         message={
           <>
             This will cancel the order for{' '}
@@ -344,7 +369,7 @@ export default function OrderManagement() {
 
       <ConfirmDialog
         open={Boolean(cancelTarget)}
-        title={`Cancel order ${cancelTarget?.order.id ?? ''}?`}
+        title={`Cancel order ${cancelTarget ? getOrderReference(cancelTarget.order) : ''}?`}
         message={
           <>
             Cancel this order for{' '}

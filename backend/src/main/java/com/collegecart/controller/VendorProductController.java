@@ -18,6 +18,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.multipart.MultipartFile;
+import jakarta.servlet.http.HttpServletRequest;
+import java.util.Map;
+import com.collegecart.service.StudentListingImageStorageService;
 
 @RestController
 @RequestMapping("/api/vendor/products")
@@ -25,9 +30,23 @@ import org.springframework.web.bind.annotation.RestController;
 public class VendorProductController {
 
     private final ProductService productService;
+    private final StudentListingImageStorageService imageStorageService;
 
-    public VendorProductController(ProductService productService) {
+    public VendorProductController(ProductService productService,
+            StudentListingImageStorageService imageStorageService) {
         this.productService = productService;
+        this.imageStorageService = imageStorageService;
+    }
+
+    @PostMapping("/images")
+    public ResponseEntity<Map<String, String>> uploadProductImage(
+            @RequestPart("file") MultipartFile file, HttpServletRequest request) {
+        String filename = imageStorageService.storeVendorProductImage(file);
+        String baseUrl = request.getScheme() + "://" + request.getServerName()
+                + (request.getServerPort() == 80 || request.getServerPort() == 443
+                ? "" : ":" + request.getServerPort());
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(Map.of("url", baseUrl + "/uploads/" + filename));
     }
 
     @GetMapping

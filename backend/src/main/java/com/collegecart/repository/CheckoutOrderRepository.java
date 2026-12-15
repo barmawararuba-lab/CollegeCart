@@ -11,5 +11,7 @@ public interface CheckoutOrderRepository extends JpaRepository<CheckoutOrder, Lo
 
     Optional<CheckoutOrder> findByIdAndStudentId(Long id, Long studentId);
 
+    Optional<CheckoutOrder> findByStudentIdAndIdempotencyKey(Long studentId, String idempotencyKey);
+
     boolean existsByOrderNumber(String orderNumber);
 }

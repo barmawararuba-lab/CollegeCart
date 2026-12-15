@@ -8,6 +8,8 @@ import com.collegecart.enums.Role;
 import com.collegecart.enums.ApprovalStatus;
 import com.collegecart.repository.UserRepository;
 import com.collegecart.repository.VendorProfileRepository;
+import com.collegecart.repository.VendorApplicationRevisionRepository;
+import com.collegecart.entity.VendorApplicationRevision;
 import com.collegecart.exception.InvalidCredentialsException;
 import com.collegecart.exception.DuplicateResourceException;
 
@@ -19,26 +21,46 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Locale;
+import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @Service
 public class AuthService {
 
     private final UserRepository userRepository;
     private final VendorProfileRepository vendorProfileRepository;
+    private final VendorApplicationRevisionRepository revisionRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final ActivityLogService activityLogService;
 
+    @Autowired
     public AuthService(
         UserRepository userRepository,
         VendorProfileRepository vendorProfileRepository,
+        VendorApplicationRevisionRepository revisionRepository,
         PasswordEncoder passwordEncoder,
-        JwtService jwtService) {
+        JwtService jwtService,
+        ActivityLogService activityLogService) {
 
     this.userRepository = userRepository;
     this.vendorProfileRepository = vendorProfileRepository;
+    this.revisionRepository = revisionRepository;
     this.passwordEncoder = passwordEncoder;
     this.jwtService = jwtService;
-    }   
+    this.activityLogService = activityLogService;
+    }
+
+    /** Compatibility constructor retained for tests that exercise authentication only. */
+    public AuthService(
+            UserRepository userRepository,
+            VendorProfileRepository vendorProfileRepository,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService,
+            ActivityLogService activityLogService) {
+        this(userRepository, vendorProfileRepository, null, passwordEncoder, jwtService, activityLogService);
+    }
 
     @Transactional
     public void registerStudent(StudentRegistrationRequest request) {
@@ -81,18 +103,37 @@ public class AuthService {
         user.setRole(Role.VENDOR);
         user.setActive(true);
 
-        userRepository.save(user);
+        User savedUser = userRepository.save(user);
 
         VendorProfile vendorProfile = new VendorProfile();
 
-        vendorProfile.setUser(user);
+        vendorProfile.setUser(savedUser);
         vendorProfile.setShopName(request.getShopName().trim());
         vendorProfile.setShopDescription(
                 request.getShopDescription());
         vendorProfile.setShopAddress(request.getShopAddress());
         vendorProfile.setApprovalStatus(ApprovalStatus.PENDING);
 
-        vendorProfileRepository.save(vendorProfile);
+        VendorProfile savedProfile = vendorProfileRepository.save(vendorProfile);
+        VendorApplicationRevision revision = new VendorApplicationRevision();
+        revision.setVendorProfileId(savedProfile.getId());
+        revision.setRevisionNumber(1);
+        revision.setCurrent(true);
+        revision.setStatus(ApprovalStatus.PENDING);
+        revision.setContactName(savedUser.getFullName());
+        revision.setContactEmail(savedUser.getEmail());
+        revision.setPhoneSnapshot(savedUser.getPhoneNumber());
+        revision.setShopNameSnapshot(savedProfile.getShopName());
+        revision.setShopDescriptionSnapshot(savedProfile.getShopDescription());
+        revision.setShopAddressSnapshot(savedProfile.getShopAddress());
+        revision.setSubmittedAt(LocalDateTime.now(ZoneOffset.UTC));
+        revision.setLegacyImport(false);
+        revisionRepository.save(revision);
+        activityLogService.record(
+                "VENDOR_REGISTERED",
+                savedUser.getFullName() + " registered vendor shop " + vendorProfile.getShopName() + ".",
+                savedUser,
+                savedUser);
     }
 public AuthResponse login(LoginRequest request) {
 
@@ -114,13 +155,18 @@ public AuthResponse login(LoginRequest request) {
     }
 
     String token = jwtService.generateToken(user.getEmail());
+    ApprovalStatus approvalStatus = user.getRole() == Role.VENDOR
+            ? vendorProfileRepository.findByUserId(user.getId())
+                    .map(VendorProfile::getApprovalStatus).orElse(ApprovalStatus.PENDING)
+            : null;
 
     return new AuthResponse(
             token,
             user.getId(),
             user.getFullName(),
             user.getEmail(),
-            user.getRole()
+            user.getRole(),
+            approvalStatus
     );
 }
 }

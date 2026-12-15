@@ -37,6 +37,9 @@ export function validateProduct(values) {
 }
 
 export function validateImageFile(file) {
+  if (!file || typeof file.size !== 'number') {
+    return 'Choose an image file to upload.'
+  }
   if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
     return 'Upload a JPG, PNG or WebP image.'
   }

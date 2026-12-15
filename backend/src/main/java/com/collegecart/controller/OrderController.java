@@ -2,8 +2,11 @@ package com.collegecart.controller;
 
 import com.collegecart.dto.CheckoutOrderResponse;
 import com.collegecart.dto.CheckoutRequest;
+import com.collegecart.dto.CheckoutQuoteResponse;
 import com.collegecart.dto.VendorOrderResponse;
 import com.collegecart.dto.VendorOrderStatusUpdateRequest;
+import com.collegecart.dto.VendorPickupOtpRequest;
+import com.collegecart.dto.VendorPickupOtpVerificationResponse;
 import com.collegecart.service.OrderService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -16,6 +19,7 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -31,9 +35,23 @@ public class OrderController {
     @PreAuthorize("hasRole('STUDENT')")
     public ResponseEntity<CheckoutOrderResponse> checkout(
             @Valid @RequestBody CheckoutRequest request,
+            @RequestHeader("Idempotency-Key") String idempotencyKey,
             Authentication authentication) {
-        CheckoutOrderResponse order = orderService.placeOrder(request, authentication);
+        CheckoutOrderResponse order = orderService.placeOrder(request, idempotencyKey, authentication);
         return ResponseEntity.status(HttpStatus.CREATED).body(order);
+    }
+
+    @GetMapping("/api/orders/checkout/quote")
+    @PreAuthorize("hasRole('STUDENT')")
+    public ResponseEntity<CheckoutQuoteResponse> checkoutQuote(Authentication authentication) {
+        return ResponseEntity.ok(orderService.quoteCheckout(authentication));
+    }
+
+    @GetMapping("/api/orders/checkout/by-key/{idempotencyKey}")
+    @PreAuthorize("hasRole('STUDENT')")
+    public ResponseEntity<CheckoutOrderResponse> findCheckoutByIdempotencyKey(
+            @PathVariable String idempotencyKey, Authentication authentication) {
+        return ResponseEntity.ok(orderService.findCheckoutByIdempotencyKey(idempotencyKey, authentication));
     }
 
     @GetMapping("/api/orders")
@@ -49,6 +67,13 @@ public class OrderController {
             @PathVariable Long orderId,
             Authentication authentication) {
         return ResponseEntity.ok(orderService.findStudentOrder(orderId, authentication));
+    }
+
+    @GetMapping("/api/orders/vendor/{vendorOrderId}")
+    @PreAuthorize("hasRole('STUDENT')")
+    public ResponseEntity<VendorOrderResponse> getStudentVendorOrder(
+            @PathVariable Long vendorOrderId, Authentication authentication) {
+        return ResponseEntity.ok(orderService.findStudentVendorOrder(vendorOrderId, authentication));
     }
 
     @GetMapping("/api/vendor/orders")
@@ -74,5 +99,18 @@ public class OrderController {
             Authentication authentication) {
         return ResponseEntity.ok(
                 orderService.updateVendorOrderStatus(vendorOrderId, request, authentication));
+    }
+
+    @PostMapping("/api/vendor/orders/{vendorOrderId}/verify-pickup")
+    @PreAuthorize("hasRole('VENDOR') and @vendorApprovalChecker.isApproved(authentication)")
+    public ResponseEntity<VendorPickupOtpVerificationResponse> verifyVendorPickup(
+            @PathVariable Long vendorOrderId,
+            @Valid @RequestBody VendorPickupOtpRequest request,
+            Authentication authentication) {
+        VendorPickupOtpVerificationResponse response = orderService.verifyVendorPickupOtp(
+                vendorOrderId, request.otp(), authentication);
+        return response.verified()
+                ? ResponseEntity.ok(response)
+                : ResponseEntity.badRequest().body(response);
     }
 }

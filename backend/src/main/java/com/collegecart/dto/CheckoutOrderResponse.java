@@ -2,6 +2,7 @@ package com.collegecart.dto;
 
 import com.collegecart.entity.CheckoutOrder;
 import com.collegecart.enums.PaymentMethod;
+import com.collegecart.util.OfficialPickupLocation;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -21,7 +22,7 @@ public class CheckoutOrderResponse {
         this.orderNumber = checkoutOrder.getOrderNumber();
         this.placedAt = checkoutOrder.getPlacedAt();
         this.total = checkoutOrder.getTotal();
-        this.pickupNote = checkoutOrder.getPickupNote();
+        this.pickupNote = OfficialPickupLocation.ADDRESS;
         this.paymentMethod = checkoutOrder.getPaymentMethod();
         this.vendorOrders = checkoutOrder.getVendorOrders().stream()
                 .map(VendorOrderResponse::new)

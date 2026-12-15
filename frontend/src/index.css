@@ -1,5 +1,121 @@
-@import './styles/tokens.css';
-@import './styles/base.css';
-@import './styles/layout.css';
-@import './styles/components.css';
-@import './styles/pages.css';
+@import "tailwindcss";
+
+@theme {
+  --color-white: #FFFCF8;
+  --color-brand-primary: #633D29;
+  --color-brand-primary-dark: #321B12;
+  --color-brand-accent: #E8D5C1;
+  --color-brand-accent-light: #F7EFE5;
+  --color-brand-contrast: #A8795D;
+  --color-brand-contrast-light: #633D29;
+  --color-brand-bg: #F7EFE5;
+  --color-brand-surface: #FFFCF8;
+  --color-brand-text: #321B12;
+  --color-brand-text-muted: #633D29;
+  --color-brand-border: #D8C3AE;
+
+  --color-slate-50: #FFFCF8;
+  --color-slate-100: #F7EFE5;
+  --color-slate-200: #E8D5C1;
+  --color-slate-300: #D8C3AE;
+  --color-slate-400: #A8795D;
+  --color-slate-500: #80604D;
+  --color-slate-600: #633D29;
+  --color-slate-700: #4C2D1F;
+  --color-slate-800: #321B12;
+  --color-slate-900: #321B12;
+  --color-slate-950: #21110B;
+
+  --radius-xl: 0.65rem;
+  --radius-2xl: 0.85rem;
+  --radius-3xl: 1rem;
+}
+
+:root {
+  color-scheme: light;
+  --primary: #633D29;
+  --primary-hover: #321B12;
+  --accent: #E8D5C1;
+  --accent-subtle: #F7EFE5;
+  --contrast: #A8795D;
+  --bg-main: #F7EFE5;
+  --bg-surface: #FFFCF8;
+  --text-main: #321B12;
+  --text-muted: #633D29;
+  --border-main: #D8C3AE;
+}
+
+@layer base {
+  * { border-color: #D8C3AE; }
+  html { scroll-behavior: smooth; }
+  body {
+    background-color: #F7EFE5;
+    color: #321B12;
+    font-family: Inter, "Segoe UI", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  h1, h2, h3 { font-family: Inter, "Segoe UI", sans-serif; letter-spacing: -0.025em; }
+  ::selection { background: #633D29; color: #FFFCF8; }
+}
+
+/* A quieter surface and border treatment keeps cards readable across modules. */
+.rounded-xl { border-radius: 0.65rem; }
+.rounded-2xl { border-radius: 0.85rem; }
+.rounded-3xl { border-radius: 1rem; }
+button { -webkit-tap-highlight-color: transparent; }
+button:not(:disabled) { transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 150ms ease; }
+*:focus-visible { outline: 2px solid #633D29; outline-offset: 2px; }
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: #F7EFE5; }
+::-webkit-scrollbar-thumb { background: #A8795D; border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: #633D29; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+/* Shared interaction and layout polish across the student and role workspaces. */
+@layer base {
+  button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+  button:disabled { cursor: not-allowed; }
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    max-width: 100%;
+  }
+  table { border-collapse: collapse; }
+}
+
+button:not(:disabled):active { transform: translateY(1px); }
+button:disabled { opacity: 0.62; }
+
+.card,
+.admin-metric,
+.admin-notice,
+.admin-unavailable,
+.admin-settings {
+  box-shadow: 0 1px 2px rgb(50 27 18 / 4%);
+}
+
+.sidebar-nav .nav-link { min-height: 40px; }
+.sidebar-nav .nav-link:focus-visible { outline-offset: -2px; }
+
+.page-header > *,
+.dash-header > *,
+.card-head > *,
+.admin-toolbar > * { min-width: 0; }
+
+.admin-table-wrap,
+.table-wrap,
+.table-responsive { max-width: 100%; overflow-x: auto; overscroll-behavior-inline: contain; }
+
+@media (max-width: 640px) {
+  .page-actions { width: 100%; }
+  .page-actions > button,
+  .page-actions > a { flex: 1 1 auto; }
+  .card-head { padding-right: 16px; padding-left: 16px; }
+  .card-body { padding-right: 16px; padding-left: 16px; }
+  .modal-head { padding-right: 18px; padding-left: 18px; }
+  .modal-body { padding-right: 18px; padding-left: 18px; }
+  .modal-foot { padding-right: 18px; padding-left: 18px; }
+}

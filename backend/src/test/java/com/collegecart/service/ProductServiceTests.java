@@ -23,6 +23,7 @@ import com.collegecart.repository.ProductRepository;
 import com.collegecart.repository.UserRepository;
 import com.collegecart.repository.VendorProfileRepository;
 import com.collegecart.security.VendorApprovalChecker;
+import com.collegecart.service.ActivityLogService;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -53,6 +54,9 @@ class ProductServiceTests {
 
     @Mock
     private VendorApprovalChecker vendorApprovalChecker;
+
+    @Mock
+    private ActivityLogService activityLogService;
 
     @Mock
     private Authentication authentication;

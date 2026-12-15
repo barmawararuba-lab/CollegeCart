@@ -2,6 +2,7 @@
 package com.collegecart.dto;
 
 import com.collegecart.enums.Role;
+import com.collegecart.enums.ApprovalStatus;
 
 public class AuthResponse {
 
@@ -11,6 +12,7 @@ public class AuthResponse {
     private String fullName;
     private String email;
     private Role role;
+    private ApprovalStatus approvalStatus;
 
     public AuthResponse() {
     }
@@ -20,7 +22,8 @@ public class AuthResponse {
             Long userId,
             String fullName,
             String email,
-            Role role) {
+            Role role,
+            ApprovalStatus approvalStatus) {
 
         this.token = token;
         this.tokenType = "Bearer";
@@ -28,6 +31,7 @@ public class AuthResponse {
         this.fullName = fullName;
         this.email = email;
         this.role = role;
+        this.approvalStatus = approvalStatus;
     }
 
     public String getToken() {
@@ -53,4 +57,6 @@ public class AuthResponse {
     public Role getRole() {
         return role;
     }
+
+    public ApprovalStatus getApprovalStatus() { return approvalStatus; }
 }

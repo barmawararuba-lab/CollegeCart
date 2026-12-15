@@ -10,7 +10,6 @@ import {
   ErrorState,
   PageSkeleton,
 } from '../../components/ui/StateViews'
-import Icon from '../../components/Icon'
 import { PRODUCT_CATEGORIES, STOCK_THRESHOLD } from '../../constants'
 import { useAppData } from '../../context/useAppData'
 import { useToast } from '../../context/useToast'
@@ -104,7 +103,7 @@ export default function ProductManagement() {
     setDeleting(true)
     try {
       await removeProduct(deleteTarget.id)
-      toast.success(`"${deleteTarget.name}" was deleted from the catalog.`)
+      toast.success(`"${deleteTarget.name}" was removed from the catalog.`)
       setDeleteTarget(null)
     } catch (deleteError) {
       toast.error(deleteError.message || 'Could not delete this product.')
@@ -119,7 +118,7 @@ export default function ProductManagement() {
   const noProductsAtAll = products.length === 0
 
   return (
-    <div className="page">
+    <div className="page vendor-products-page">
       <PageHeader
         title="Products"
         subtitle="Manage your catalog, pricing, images and stock levels."
@@ -243,24 +242,8 @@ export default function ProductManagement() {
                         <td data-label="Updated">{formatDate(product.updatedAt)}</td>
                         <td className="table-actions">
                           <div className="cell-actions">
-                            <button
-                              type="button"
-                              className="btn-icon"
-                              title="Edit product"
-                              aria-label={`Edit ${product.name}`}
-                              onClick={() => setFormState({ product })}
-                            >
-                              <Icon name="edit" size={16} />
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-icon is-danger"
-                              title="Delete product"
-                              aria-label={`Delete ${product.name}`}
-                              onClick={() => setDeleteTarget(product)}
-                            >
-                              <Icon name="trash" size={16} />
-                            </button>
+                            <Button size="sm" variant="secondary" onClick={() => setFormState({ product })}>Edit</Button>
+                          <Button size="sm" variant="danger" onClick={() => setDeleteTarget(product)}>Remove</Button>
                           </div>
                         </td>
                       </tr>
@@ -318,14 +301,15 @@ export default function ProductManagement() {
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        title="Delete product?"
+        title="Remove product from catalog?"
         message={
           <>
-            Permanently delete <strong>{deleteTarget?.name}</strong>? Students
-            will no longer see it in your store and this cannot be undone.
+            Deactivate <strong>{deleteTarget?.name}</strong>? It will no longer
+            appear in the student catalog. Historical orders will keep their
+            product details. This product cannot currently be restored from the vendor workspace.
           </>
         }
-        confirmLabel="Delete product"
+        confirmLabel="Remove product"
         tone="danger"
         busy={deleting}
         onConfirm={handleDelete}

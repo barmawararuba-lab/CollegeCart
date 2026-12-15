@@ -15,18 +15,109 @@
 }
 
 /* ---------- Vendor dashboard ---------- */
+.vendor-dashboard .dash-header {
+  justify-content: center;
+  text-align: center;
+}
+
+.vendor-dashboard .dash-heading {
+  flex-basis: 100%;
+  margin-inline: auto;
+  text-align: center;
+}
+
+.vendor-dashboard .dash-eyebrow,
+.vendor-dashboard .dash-meta {
+  justify-content: center;
+}
+
+.vendor-dashboard .stat-card,
+.vendor-dashboard .card-head-main {
+  text-align: center;
+}
+
+.vendor-products-page > .page-header,
+.vendor-orders-page > .page-header {
+  justify-content: center;
+  text-align: center;
+}
+
+.vendor-products-page > .page-header .page-heading,
+.vendor-orders-page > .page-header .page-heading {
+  flex: 1 1 100%;
+  display: grid;
+  justify-items: center;
+}
+
+.vendor-products-page > .page-header .page-subtitle,
+.vendor-orders-page > .page-header .page-subtitle,
+.vendor-products-page > .page-header .page-actions,
+.vendor-orders-page > .page-header .page-actions {
+  margin-inline: auto;
+}
+
+.pickup-otp-verification {
+  display: grid;
+  gap: 10px;
+  margin-top: 24px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-muted);
+}
+
+.pickup-otp-verification > label {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.pickup-otp-verification > p {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.pickup-otp-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.pickup-otp-controls input {
+  flex: 1 1 160px;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: white;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.2em;
+}
+
+.pickup-otp-verification .is-error { color: var(--danger-600); }
+.pickup-otp-verification .is-success { color: var(--success-600); }
+
 .dash-header {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 24px;
+  gap: 20px;
   flex-wrap: wrap;
   margin-bottom: 28px;
 }
 
 .dash-heading {
+  flex: 1 1 360px;
   min-width: 0;
-  max-width: 660px;
+  max-width: 760px;
+}
+
+.dash-heading .page-title,
+.dash-heading .page-subtitle {
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .dash-eyebrow {
@@ -123,7 +214,7 @@
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 20px;
+  gap: 16px;
   padding: 18px 22px;
   border-bottom: 1px solid var(--border);
 }
@@ -142,6 +233,12 @@
   align-items: baseline;
   gap: 10px;
   flex-wrap: wrap;
+}
+
+.pending-top > *,
+.pending-items li {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .pending-wait {
@@ -173,6 +270,8 @@
 }
 
 .pending-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--ink);
   font-size: 12.5px;
   font-weight: 600;
@@ -207,6 +306,8 @@
   align-items: center;
   gap: 6px;
   flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 /* ---------- Stock alerts ---------- */
@@ -242,6 +343,7 @@
   font-size: 12.5px;
   font-weight: 600;
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .stock-category {
@@ -249,6 +351,7 @@
   margin-top: 2px;
   color: var(--soft);
   font-size: 11px;
+  overflow-wrap: anywhere;
 }
 
 .stock-qty {
@@ -766,7 +869,8 @@
 
 @media (max-width: 760px) {
   .dash-header {
-    margin-bottom: 24px;
+    margin-bottom: 22px;
+    gap: 12px;
   }
 
   .dash-heading {
@@ -835,6 +939,21 @@
   }
 }
 
+@media (max-width: 520px) {
+  .pending-actions {
+    justify-content: stretch;
+  }
+
+  .pending-actions > .btn,
+  .pending-actions > .btn-icon {
+    flex: 1 1 auto;
+  }
+
+  .pending-actions > .btn-icon {
+    flex: 0 0 38px;
+  }
+}
+
 @media (max-width: 460px) {
   .pending-actions .btn-primary {
     flex: 1;
@@ -849,3 +968,44 @@
     margin-left: 44px;
   }
 }
+
+/* Admin records and honest data availability states */
+.admin-dashboard-summary .stat-card {
+  text-align: center;
+}
+
+.admin-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; margin: -8px 0 18px; }
+.admin-filter { display: inline-flex; gap: 4px; padding: 3px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface); }
+.admin-filter button { border: 0; border-radius: 3px; padding: 7px 10px; color: var(--muted); background: transparent; font: inherit; font-size: 11px; cursor: pointer; }
+.admin-filter button.is-active { color: var(--ink); background: var(--surface-muted); font-weight: 600; }
+.admin-table-wrap { width: 100%; overflow-x: auto; }
+.admin-metric-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.admin-metric { display: flex; flex-direction: column; gap: 8px; padding: 22px; }
+.admin-metric span { color: var(--muted); font-size: 12px; }
+.admin-metric strong { color: var(--ink); font-family: var(--font-sans); font-size: 30px; font-weight: 650; letter-spacing: -0.04em; }
+.admin-metric small { color: var(--soft); font-size: 11px; line-height: 1.5; }
+.admin-notice { grid-column: 1 / -1; padding: 22px; }
+.admin-notice h2, .admin-settings h2 { color: var(--ink); font-size: 17px; font-weight: 650; }
+.admin-notice p, .admin-unavailable p, .admin-settings p { margin-top: 8px; color: var(--muted); font-size: 12.5px; line-height: 1.65; }
+.admin-unavailable, .admin-settings { padding: 26px; }
+.admin-unavailable h2 { margin-top: 18px; color: var(--ink); font-size: 19px; }
+.admin-settings dl { display: grid; grid-template-columns: minmax(130px, 0.5fr) minmax(0, 1fr); gap: 12px 20px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--border); font-size: 12px; }
+.admin-settings dt { color: var(--muted); }
+.admin-settings dd { margin: 0; color: var(--ink); font-weight: 550; }
+@media (max-width: 640px) {
+  .admin-toolbar { align-items: stretch; flex-direction: column; }
+  .admin-filter { justify-content: stretch; }
+  .admin-filter button { flex: 1; }
+  .admin-metric-grid { grid-template-columns: 1fr; }
+  .admin-notice { grid-column: auto; }
+  .admin-settings dl { grid-template-columns: 1fr; gap: 5px; }
+  .admin-settings dd { margin-bottom: 10px; }
+}
+
+
+/* Admin status summaries and compact multi-vendor order states */
+.admin-vendor-statuses { display: flex; flex-wrap: wrap; gap: 10px; padding: 14px 18px 0; }
+.admin-vendor-statuses > div { display: inline-flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--surface-muted); }
+.admin-vendor-statuses strong { color: var(--ink); font-size: 14px; font-weight: 650; }
+.admin-order-statuses { display: flex; flex-wrap: wrap; gap: 5px; min-width: 120px; }
+.admin-status-select { min-width: 170px; }

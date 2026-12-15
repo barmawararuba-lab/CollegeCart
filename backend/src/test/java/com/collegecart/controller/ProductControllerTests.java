@@ -25,6 +25,7 @@ import com.collegecart.security.VendorApprovalChecker;
 import com.collegecart.service.CategoryService;
 import com.collegecart.service.JwtService;
 import com.collegecart.service.ProductService;
+import com.collegecart.service.StudentListingImageStorageService;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -52,6 +53,9 @@ class ProductControllerTests {
 
     @MockitoBean
     private ProductService productService;
+
+    @MockitoBean
+    private StudentListingImageStorageService imageStorageService;
 
     @MockitoBean
     private CategoryService categoryService;

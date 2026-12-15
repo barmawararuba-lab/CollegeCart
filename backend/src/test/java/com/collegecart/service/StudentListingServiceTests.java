@@ -24,6 +24,7 @@ import com.collegecart.enums.ListingStatus;
 import com.collegecart.enums.Role;
 import com.collegecart.exception.ResourceNotFoundException;
 import com.collegecart.repository.CategoryRepository;
+import com.collegecart.repository.MarketplaceTransactionRepository;
 import com.collegecart.repository.StudentListingRepository;
 import com.collegecart.repository.UserRepository;
 import jakarta.persistence.EntityManager;
@@ -55,6 +56,7 @@ class StudentListingServiceTests {
     @Mock private StudentListingRepository listingRepository;
     @Mock private CategoryRepository categoryRepository;
     @Mock private UserRepository userRepository;
+    @Mock private MarketplaceTransactionRepository marketplaceTransactionRepository;
     @Mock private EntityManager entityManager;
     @Mock private Authentication authentication;
 
@@ -200,7 +202,7 @@ class StudentListingServiceTests {
 
     @Test
     void studentCannotReadOrEditAnotherStudentsListing() {
-        when(listingRepository.findByIdAndSellerId(99L, 11L)).thenReturn(Optional.empty());
+        when(listingRepository.findByIdForUpdate(99L)).thenReturn(Optional.empty());
         assertThrows(ResourceNotFoundException.class, () -> service.findMyListing(99L, authentication));
         assertThrows(ResourceNotFoundException.class,
                 () -> service.updateListing(99L, updateRequest(List.of()), authentication));
@@ -211,7 +213,7 @@ class StudentListingServiceTests {
     void ownerCanUpdateAvailableListingAndReplaceOrderedImages() {
         StudentListing existing = listing(41L, student, activeCategory, ListingStatus.AVAILABLE);
         existing.getImages().add(image(existing, "https://img.example/old.png", 0));
-        when(listingRepository.findByIdAndSellerId(41L, 11L)).thenReturn(Optional.of(existing));
+        when(listingRepository.findByIdForUpdate(41L)).thenReturn(Optional.of(existing));
         when(categoryRepository.findById(21L)).thenReturn(Optional.of(activeCategory));
         when(listingRepository.save(existing)).thenReturn(existing);
 
@@ -227,9 +229,9 @@ class StudentListingServiceTests {
 
     @Test
     void cannotUpdateSoldOrRemovedListing() {
-        when(listingRepository.findByIdAndSellerId(51L, 11L)).thenReturn(Optional.of(
+        when(listingRepository.findByIdForUpdate(51L)).thenReturn(Optional.of(
                 listing(51L, student, activeCategory, ListingStatus.SOLD)));
-        when(listingRepository.findByIdAndSellerId(52L, 11L)).thenReturn(Optional.of(
+        when(listingRepository.findByIdForUpdate(52L)).thenReturn(Optional.of(
                 listing(52L, student, activeCategory, ListingStatus.REMOVED)));
         assertThrows(IllegalArgumentException.class,
                 () -> service.updateListing(51L, updateRequest(List.of()), authentication));
@@ -242,7 +244,7 @@ class StudentListingServiceTests {
     void availableListingCanBeMarkedSoldOrRemovedAndSoldAtIsSetOnlyForSold() {
         for (ListingStatus target : List.of(ListingStatus.SOLD, ListingStatus.REMOVED)) {
             StudentListing existing = listing(61L, student, activeCategory, ListingStatus.AVAILABLE);
-            when(listingRepository.findByIdAndSellerId(61L, 11L)).thenReturn(Optional.of(existing));
+            when(listingRepository.findByIdForUpdate(61L)).thenReturn(Optional.of(existing));
             when(listingRepository.save(existing)).thenReturn(existing);
             ListingStatusUpdateRequest request = new ListingStatusUpdateRequest();
             request.setStatus(target);
@@ -264,9 +266,9 @@ class StudentListingServiceTests {
         assertThrows(IllegalArgumentException.class,
                 () -> service.updateListingStatus(71L, invalidRequest, authentication));
 
-        when(listingRepository.findByIdAndSellerId(71L, 11L)).thenReturn(Optional.of(
+        when(listingRepository.findByIdForUpdate(71L)).thenReturn(Optional.of(
                 listing(71L, student, activeCategory, ListingStatus.SOLD)));
-        when(listingRepository.findByIdAndSellerId(72L, 11L)).thenReturn(Optional.of(
+        when(listingRepository.findByIdForUpdate(72L)).thenReturn(Optional.of(
                 listing(72L, student, activeCategory, ListingStatus.REMOVED)));
         ListingStatusUpdateRequest changeSold = new ListingStatusUpdateRequest();
         changeSold.setStatus(ListingStatus.REMOVED);
@@ -284,6 +286,7 @@ class StudentListingServiceTests {
         student.setEmail("private@example.edu");
         student.setPhoneNumber("5551234567");
         ListingResponse response = new ListingResponse(listing(81L, student, activeCategory, ListingStatus.AVAILABLE));
+        assertEquals(11L, response.getSellerId());
         assertEquals("Avery Student", response.getSellerDisplayName());
         assertTrue(java.util.Arrays.stream(response.getClass().getDeclaredFields())
                 .noneMatch(field -> field.getName().equalsIgnoreCase("email")

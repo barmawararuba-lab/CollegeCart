@@ -1,162 +1,76 @@
+import { useCallback, useEffect, useState } from 'react'
 import Avatar from '../../components/ui/Avatar'
 import { StatusBadge } from '../../components/ui/Badge'
 import Button from '../../components/ui/Button'
 import Modal from '../../components/ui/Modal'
-import Icon from '../../components/Icon'
-import { formatDate, formatRelativeTime } from '../../utils/format'
+import { getVendorRevisions } from '../../api/adminApi'
 
-const AVATAR_TONES = {
-  Pending: 'amber',
-  Approved: 'teal',
-  Rejected: 'rose',
+function dateLabel(value, legacy = false) {
+  if (!value) return 'Not available in historical records'
+  const raw = String(value).replace('T', ' ')
+  return `${raw}${legacy ? ' (historical; timezone not recorded)' : ' UTC'}`
 }
 
-export default function VendorDetailsModal({
-  vendor,
-  busy,
-  onClose,
-  onApprove,
-  onReject,
-}) {
+export default function VendorDetailsModal({ vendor, busy, onClose, onApprove, onReject }) {
+  const [revisions, setRevisions] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState(null)
+  const pending = vendor?.status === 'Pending'
+  const vendorId = vendor?.id
+
+  const loadRevisions = useCallback(async () => {
+    if (!vendorId) return
+    setLoading(true)
+    setError(null)
+    try {
+      setRevisions(await getVendorRevisions(vendorId))
+    } catch (loadError) {
+      setError(loadError.message || 'Could not load application history.')
+    } finally {
+      setLoading(false)
+    }
+  }, [vendorId])
+
+  useEffect(() => {
+    setRevisions([])
+    loadRevisions()
+  }, [loadRevisions])
+
   if (!vendor) return null
 
-  const isPending = vendor.status === 'Pending'
-
-  return (
-    <Modal
-      open
-      onClose={onClose}
-      closeDisabled={busy}
-      size="lg"
-      title="Vendor application"
-      subtitle={`Application ${vendor.id} · Submitted ${formatDate(vendor.submittedAt)}`}
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
-            Close
-          </Button>
-          {isPending ? (
-            <>
-              <Button
-                variant="ghost"
-                onClick={() => onReject(vendor)}
-                disabled={busy}
-              >
-                Reject application
-              </Button>
-              <Button
-                variant="primary"
-                icon="check"
-                onClick={() => onApprove(vendor)}
-                disabled={busy}
-              >
-                Approve vendor
-              </Button>
-            </>
-          ) : null}
-        </>
-      }
-    >
-      <div className="vendor-hero">
-        <Avatar
-          name={vendor.ownerName}
-          size="lg"
-          tone={AVATAR_TONES[vendor.status] || 'indigo'}
-        />
-        <div className="vendor-hero-text">
-          <div className="vendor-hero-name">
-            {vendor.shopName}
-            <StatusBadge status={vendor.status} kind="vendor" />
-          </div>
-          <div className="vendor-hero-owner">
-            {vendor.ownerName} · {vendor.ownerRollNo}
-          </div>
-        </div>
-      </div>
-
-      <div className="detail-grid">
-        <div className="detail-block">
-          <h3 className="detail-block-title">Owner details</h3>
-          <div className="detail-line">
-            <span>{vendor.ownerName}</span>
-          </div>
-          <div className="detail-line">
-            <span>Roll number: {vendor.ownerRollNo}</span>
-          </div>
-          <div className="detail-line">
-            <span>{vendor.email}</span>
-          </div>
-          <div className="detail-line">
-            <span>{vendor.phone}</span>
-          </div>
-        </div>
-
-        <div className="detail-block">
-          <h3 className="detail-block-title">Shop details</h3>
-          <div className="detail-line">
-            <span>{vendor.category}</span>
-          </div>
-          <div className="detail-line">
-            <span>{vendor.campusLocation}</span>
-          </div>
-          <div className="detail-line">
-            <span>Submitted {formatRelativeTime(vendor.submittedAt)}</span>
-          </div>
-          <div className="detail-line">
-            <span>
-              {vendor.reviewedAt
-                ? `Reviewed ${formatRelativeTime(vendor.reviewedAt)}`
-                : 'Not reviewed yet'}
-            </span>
-          </div>
-        </div>
-
-        <div className="detail-block detail-block--span">
-          <h3 className="detail-block-title">About the shop</h3>
-          <p className="vendor-description">{vendor.description}</p>
-        </div>
-
-        <div className="detail-block detail-block--span">
-          <h3 className="detail-block-title">Verification</h3>
-          <div
-            className={`detail-line ${vendor.verification.studentId ? 'is-ok' : 'is-miss'}`.trim()}
-          >
-            <Icon
-              name={vendor.verification.studentId ? 'checkCircle' : 'xCircle'}
-              size={15}
-            />
-            <span>
-              Student ID {vendor.ownerRollNo}{' '}
-              {vendor.verification.studentId ? 'verified' : 'needs review'}
-            </span>
-          </div>
-          <div
-            className={`detail-line ${vendor.verification.campusAddress ? 'is-ok' : 'is-miss'}`.trim()}
-          >
-            <Icon
-              name={
-                vendor.verification.campusAddress ? 'checkCircle' : 'xCircle'
-              }
-              size={15}
-            />
-            <span>
-              Campus address{' '}
-              {vendor.verification.campusAddress
-                ? 'confirmed'
-                : 'could not be verified'}
-            </span>
-          </div>
-        </div>
-      </div>
-
-      {vendor.rejectionReason ? (
-        <div className="rejection-note">
-          <Icon name="alert" size={16} />
-          <span>
-            <strong>Rejection reason:</strong> {vendor.rejectionReason}
-          </span>
-        </div>
-      ) : null}
-    </Modal>
-  )
+  return <Modal open onClose={onClose} closeDisabled={busy} size="lg" title="Vendor application" subtitle={`Application ${vendor.id}`} footer={<><Button variant="secondary" onClick={onClose} disabled={busy}>Close</Button>{pending ? <><Button variant="ghost" onClick={() => onReject(vendor)} disabled={busy}>Reject application</Button><Button variant="primary" icon="check" onClick={() => onApprove(vendor)} disabled={busy}>Approve vendor</Button></> : null}</>}>
+    <div className="vendor-hero"><Avatar name={vendor.ownerName} size="lg" /><div className="vendor-hero-text"><div className="vendor-hero-name">{vendor.shopName}<StatusBadge status={vendor.status} kind="vendor" /></div><div className="vendor-hero-owner">{vendor.ownerName}</div></div></div>
+    <div className="detail-grid">
+      <section className="detail-block"><h3 className="detail-block-title">Contact details</h3><p className="detail-line">{vendor.email}</p><p className="detail-line">{vendor.phoneNumber || 'Phone number not provided'}</p></section>
+      <section className="detail-block"><h3 className="detail-block-title">Current application</h3><p className="detail-line">{vendor.campusLocation || 'Address not provided'}</p><p className="detail-line">Submitted: {dateLabel(vendor.submittedAt, vendor.legacyImport)}</p><p className="detail-line">Reviewed: {dateLabel(vendor.reviewedAt, vendor.legacyImport)}</p>{vendor.reviewerName ? <p className="detail-line">Reviewer: {vendor.reviewerName}{vendor.reviewerEmail ? ` (${vendor.reviewerEmail})` : ''}</p> : null}</section>
+      <section className="detail-block detail-block--span"><h3 className="detail-block-title">Shop description</h3><p className="vendor-description">{vendor.description || 'No shop description provided.'}</p></section>
+      {vendor.status === 'Rejected' && vendor.rejectionReason ? <section className="detail-block detail-block--span"><h3 className="detail-block-title">Rejection reason</h3><p className="vendor-description">{vendor.rejectionReason}</p></section> : null}
+      <section className="detail-block detail-block--span">
+        <h3 className="detail-block-title">Application history</h3>
+        {loading ? <p className="vendor-description" role="status">Loading revision history…</p> : null}
+        {error ? <div role="alert" className="vendor-description">{error} <Button size="sm" variant="secondary" onClick={loadRevisions}>Retry</Button></div> : null}
+        {!loading && !error && revisions.length === 0 ? <p className="vendor-description">No revision history was returned.</p> : null}
+        <ol className="mt-3 space-y-3">
+          {[...revisions].reverse().map((revision) => (
+            <li key={revision.id} className="rounded-xl border border-[#E8D5C1] bg-[#FFFCF8] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <strong>Revision {revision.revisionNumber}{revision.current ? ' · Current' : ''}</strong>
+                <StatusBadge status={String(revision.status || '').toLowerCase().replace(/^./, (letter) => letter.toUpperCase())} kind="vendor" />
+              </div>
+              {revision.legacyImport ? <p className="mt-2 text-xs text-[#633D29]">Imported from available legacy records. Missing historical details are not inferred.</p> : null}
+              <div className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
+                <p>Contact: {revision.contactName}</p><p>Email: {revision.contactEmail}</p>
+                <p>Phone: {revision.phone || 'Not provided'}</p><p>Shop: {revision.shopName}</p>
+                <p className="sm:col-span-2">Description: {revision.shopDescription || 'Not provided'}</p>
+                <p className="sm:col-span-2">Address: {revision.shopAddress || 'Not provided'}</p>
+                <p>Submitted: {dateLabel(revision.submittedAt, revision.legacyImport)}</p><p>Reviewed: {dateLabel(revision.reviewedAt, revision.legacyImport)}</p>
+                <p className="sm:col-span-2">Reviewer: {revision.reviewerName || 'Not available'}{revision.reviewerEmail ? ` (${revision.reviewerEmail})` : ''}</p>
+                {revision.rejectionReason ? <p className="sm:col-span-2"><strong>Rejection reason:</strong> {revision.rejectionReason}</p> : null}
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </div>
+  </Modal>
 }

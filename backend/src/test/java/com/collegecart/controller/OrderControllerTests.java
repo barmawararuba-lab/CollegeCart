@@ -1,7 +1,10 @@
 package com.collegecart.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -18,6 +21,7 @@ import com.collegecart.dto.OrderItemResponse;
 import com.collegecart.dto.OrderStatusHistoryResponse;
 import com.collegecart.dto.VendorOrderResponse;
 import com.collegecart.dto.VendorOrderStatusUpdateRequest;
+import com.collegecart.dto.VendorPickupOtpVerificationResponse;
 import com.collegecart.entity.CheckoutOrder;
 import com.collegecart.entity.OrderItem;
 import com.collegecart.entity.OrderStatusHistory;
@@ -77,14 +81,15 @@ class OrderControllerTests {
 
     @Test
     void checkoutEndpointReturnsCreatedAndOrderSnapshotFields() throws Exception {
-        when(orderService.placeOrder(any(CheckoutRequest.class), any(Authentication.class)))
+        when(orderService.placeOrder(any(CheckoutRequest.class), anyString(), any(Authentication.class)))
                 .thenReturn(checkoutResponse);
 
         mockMvc.perform(post("/api/orders/checkout")
                         .with(user("student@example.edu").roles("STUDENT"))
+                        .header("Idempotency-Key", "checkout-key-student-001")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"pickupNote":"Student Centre", "paymentMethod":"CASH"}
+                                {"pickupNote":"Student Centre", "paymentMethod":"CASH", "quoteToken":"0123456789abcdef"}
                                 """))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value(70))
@@ -145,6 +150,53 @@ class OrderControllerTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(80))
                 .andExpect(jsonPath("$.total").value(8.5));
+    }
+
+    @Test
+    void vendorOrderResponsesNeverExposePickupOtp() throws Exception {
+        mockMvc.perform(get("/api/vendor/orders/80")
+                        .with(user("vendor@example.edu").roles("VENDOR")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pickupOtp").doesNotExist());
+    }
+
+    @Test
+    void studentCanRetrieveOnlyTheirVendorOrderPickupDetails() throws Exception {
+        ReflectionTestUtils.setField(vendorResponse, "pickupOtp", "001234");
+        when(orderService.findStudentVendorOrder(eq(80L), any(Authentication.class)))
+                .thenReturn(vendorResponse);
+
+        mockMvc.perform(get("/api/orders/vendor/80")
+                        .with(user("student@example.edu").roles("STUDENT")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.pickupOtp").value("001234"))
+                .andExpect(jsonPath("$.vendorShopName").value("Campus Books"))
+                .andExpect(jsonPath("$.orderNumber").value("CC-TEST-70"))
+                .andExpect(jsonPath("$.pickupNote").value(com.collegecart.util.OfficialPickupLocation.ADDRESS));
+    }
+
+    @Test
+    void vendorPickupOtpEndpointReturnsVerificationResult() throws Exception {
+        when(orderService.verifyVendorPickupOtp(eq(80L), eq("001234"), any(Authentication.class)))
+                .thenReturn(new VendorPickupOtpVerificationResponse(true, "Pickup confirmed.", 0));
+
+        mockMvc.perform(post("/api/vendor/orders/80/verify-pickup")
+                        .with(user("vendor@example.edu").roles("VENDOR"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"otp\":\"001234\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verified").value(true));
+    }
+
+    @Test
+    void vendorPickupOtpEndpointRequiresExactlySixDigits() throws Exception {
+        mockMvc.perform(post("/api/vendor/orders/80/verify-pickup")
+                        .with(user("vendor@example.edu").roles("VENDOR"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"otp\":\"00123456\"}"))
+                .andExpect(status().isBadRequest());
+
+        verify(orderService, never()).verifyVendorPickupOtp(anyLong(), anyString(), any(Authentication.class));
     }
 
     @Test

@@ -1,31 +1,47 @@
 package com.collegecart.controller;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 
 import com.collegecart.config.SecurityConfig;
 import com.collegecart.dto.ListingBrowseResponse;
+import com.collegecart.dto.AuthResponse;
+import com.collegecart.dto.LoginRequest;
 import com.collegecart.dto.ListingResponse;
 import com.collegecart.entity.Category;
 import com.collegecart.entity.StudentListing;
 import com.collegecart.entity.User;
 import com.collegecart.enums.ListingCondition;
 import com.collegecart.enums.ListingStatus;
+import com.collegecart.enums.Role;
 import com.collegecart.repository.UserRepository;
+import com.collegecart.repository.VendorProfileRepository;
+import com.collegecart.service.ActivityLogService;
+import com.collegecart.service.AuthService;
 import com.collegecart.service.JwtService;
 import com.collegecart.service.StudentListingService;
+import com.collegecart.service.StudentListingImageStorageService;
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.Base64;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,7 +51,9 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
@@ -46,6 +64,7 @@ class StudentListingControllerTests {
 
     @Autowired private MockMvc mockMvc;
     @MockitoBean private StudentListingService listingService;
+    @MockitoBean private StudentListingImageStorageService imageStorageService;
     @MockitoBean private JwtService jwtService;
     @MockitoBean private UserRepository userRepository;
 
@@ -57,6 +76,19 @@ class StudentListingControllerTests {
         StudentListing listing = listing();
         listingResponse = new ListingResponse(listing);
         browseResponse = new ListingBrowseResponse(new PageImpl<>(List.of(listing), PageRequest.of(1, 5), 20));
+    }
+
+    @Test
+    void studentCanUploadListingImageAndReceivesBackendUrl() throws Exception {
+        MockMultipartFile image = new MockMultipartFile(
+                "file", "item.png", "image/png", new byte[] {1, 2, 3});
+        when(imageStorageService.store(any())).thenReturn("stored-image.png");
+
+        mockMvc.perform(multipart("/api/student/listings/images").file(image)
+                        .with(user("student@example.edu").roles("STUDENT")))
+                .andExpect(status().isCreated())
+                .andExpect(content().json("{\"url\":\"http://localhost/uploads/stored-image.png\"}"));
+        verify(imageStorageService).store(any());
     }
 
     @Test
@@ -79,6 +111,56 @@ class StudentListingControllerTests {
                 .andExpect(jsonPath("$.content[0].sellerDisplayName").value("Avery Student"));
         verify(listingService).browseListings(eq("textbook"), eq(21L), eq(ListingCondition.GOOD),
                 eq(new BigDecimal("10.00")), eq(new BigDecimal("50.00")), any(Pageable.class));
+    }
+
+    @Test
+    void studentLoginTokenCanBrowsePaginatedListings() throws Exception {
+        String email = "student@example.edu";
+        String secret = Base64.getEncoder().encodeToString(
+                "CollegeCart test JWT signing key with more than 32 bytes".getBytes(StandardCharsets.UTF_8));
+        JwtService signingService = new JwtService(secret, 3_600_000L);
+        User student = new User();
+        student.setEmail(email);
+        student.setFullName("Test Student");
+        student.setPasswordHash("encoded-password");
+        student.setRole(Role.STUDENT);
+        student.setActive(true);
+        when(userRepository.findByEmail(email)).thenReturn(Optional.of(student));
+
+        PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
+        when(passwordEncoder.matches("password", "encoded-password")).thenReturn(true);
+        AuthService authService = new AuthService(userRepository, mock(VendorProfileRepository.class),
+                passwordEncoder, signingService, mock(ActivityLogService.class));
+        LoginRequest loginRequest = new LoginRequest();
+        loginRequest.setEmail(email);
+        loginRequest.setPassword("password");
+        AuthResponse loginResponse = authService.login(loginRequest);
+        String token = loginResponse.getToken();
+
+        when(jwtService.extractEmail(anyString())).thenAnswer(invocation ->
+                signingService.extractEmail(invocation.getArgument(0)));
+        when(jwtService.isTokenValid(anyString(), anyString())).thenAnswer(invocation ->
+                signingService.isTokenValid(invocation.getArgument(0), invocation.getArgument(1)));
+        when(listingService.findMyListings(any(Authentication.class)))
+                .thenReturn(List.of(listingResponse));
+        when(listingService.browseListings(any(), any(), any(), any(), any(), any(Pageable.class)))
+                .thenReturn(new ListingBrowseResponse(
+                        new PageImpl<>(List.of(listing()), PageRequest.of(0, 12), 1)));
+
+        mockMvc.perform(get("/api/student/listings")
+                        .header("Authorization", "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(51));
+
+        mockMvc.perform(get("/api/secondhand/listings")
+                        .header("Authorization", "Bearer " + token)
+                        .param("page", "0")
+                        .param("size", "12"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.content[0].id").value(51));
+        verify(listingService).browseListings(isNull(), isNull(), isNull(), isNull(), isNull(),
+                argThat(pageable -> pageable.getPageNumber() == 0 && pageable.getPageSize() == 12));
     }
 
     @Test

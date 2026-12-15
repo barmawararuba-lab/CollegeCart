@@ -14,6 +14,7 @@ import com.collegecart.enums.ListingStatus;
 import com.collegecart.enums.Role;
 import com.collegecart.exception.ResourceNotFoundException;
 import com.collegecart.repository.CategoryRepository;
+import com.collegecart.repository.MarketplaceTransactionRepository;
 import com.collegecart.repository.StudentListingRepository;
 import com.collegecart.repository.UserRepository;
 import jakarta.persistence.EntityManager;
@@ -40,16 +41,19 @@ public class StudentListingService {
     private final StudentListingRepository studentListingRepository;
     private final CategoryRepository categoryRepository;
     private final UserRepository userRepository;
+    private final MarketplaceTransactionRepository marketplaceTransactionRepository;
     private final EntityManager entityManager;
 
     public StudentListingService(
             StudentListingRepository studentListingRepository,
             CategoryRepository categoryRepository,
             UserRepository userRepository,
+            MarketplaceTransactionRepository marketplaceTransactionRepository,
             EntityManager entityManager) {
         this.studentListingRepository = studentListingRepository;
         this.categoryRepository = categoryRepository;
         this.userRepository = userRepository;
+        this.marketplaceTransactionRepository = marketplaceTransactionRepository;
         this.entityManager = entityManager;
     }
 
@@ -86,8 +90,8 @@ public class StudentListingService {
             Pageable pageable) {
         validateBrowseFilters(minimumPrice, maximumPrice, pageable);
         String normalizedSearch = searchTerm == null || searchTerm.isBlank()
-                ? null
-                : searchTerm.trim();
+        ? ""
+        : searchTerm.trim();
         Page<StudentListing> results = studentListingRepository.searchAvailableListings(
                 normalizedSearch,
                 categoryId,
@@ -132,9 +136,9 @@ public class StudentListingService {
             Authentication authentication) {
         User seller = resolveActiveStudent(authentication);
         validateUpdateRequest(request);
-        StudentListing listing = findOwnedListing(listingId, seller.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Listing not found"));
+        StudentListing listing = lockOwnedListing(listingId, seller.getId());
         requireAvailableForEdit(listing);
+        requireNoMarketplaceTransaction(listingId);
         Category category = findActiveCategory(request.getCategoryId());
         List<String> imageUrls = normalizeImageUrls(request.getImageUrls());
 
@@ -166,9 +170,9 @@ public class StudentListingService {
             throw new IllegalArgumentException("Listings may only be marked SOLD or REMOVED");
         }
 
-        StudentListing listing = findOwnedListing(listingId, seller.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Listing not found"));
+        StudentListing listing = lockOwnedListing(listingId, seller.getId());
         requireAvailableForEdit(listing);
+        requireNoMarketplaceTransaction(listingId);
 
         listing.setStatus(request.getStatus());
         listing.setSoldAt(request.getStatus() == ListingStatus.SOLD
@@ -207,6 +211,19 @@ public class StudentListingService {
 
     private java.util.Optional<StudentListing> findOwnedListing(Long listingId, Long sellerId) {
         return studentListingRepository.findByIdAndSellerId(listingId, sellerId);
+    }
+
+    private StudentListing lockOwnedListing(Long listingId, Long sellerId) {
+        return studentListingRepository.findByIdForUpdate(listingId)
+                .filter(listing -> listing.getSeller().getId().equals(sellerId))
+                .orElseThrow(() -> new ResourceNotFoundException("Listing not found"));
+    }
+
+    private void requireNoMarketplaceTransaction(Long listingId) {
+        if (marketplaceTransactionRepository.existsByListingId(listingId)) {
+            throw new IllegalArgumentException(
+                    "This listing cannot be changed while an accepted Marketplace offer is in progress");
+        }
     }
 
     private void requireAvailableForEdit(StudentListing listing) {

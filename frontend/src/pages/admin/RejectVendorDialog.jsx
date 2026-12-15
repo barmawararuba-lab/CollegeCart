@@ -1,91 +1,40 @@
 import { useState } from 'react'
 import Avatar from '../../components/ui/Avatar'
 import Button from '../../components/ui/Button'
-import Field from '../../components/ui/Field'
 import Modal from '../../components/ui/Modal'
-import { validateRejectionReason } from '../../utils/validation'
 
-export default function RejectVendorDialog({
-  vendor,
-  busy,
-  onClose,
-  onConfirm,
-}) {
+export default function RejectVendorDialog({ vendor, busy, onClose, onConfirm }) {
   const [reason, setReason] = useState('')
-  const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const trimmedReason = reason.trim()
+  const invalid = !trimmedReason || trimmedReason.length > 500
 
-  function handleReasonChange(event) {
-    setReason(event.target.value)
-    if (error) setError('')
-  }
-
-  async function handleSubmit(event) {
-    event.preventDefault()
-    const message = validateRejectionReason(reason)
-    if (message) {
-      setError(message)
-      return
+  async function submit() {
+    if (invalid) return
+    setSubmitting(true)
+    try {
+      await onConfirm(trimmedReason)
+    } finally {
+      setSubmitting(false)
     }
-    await onConfirm(reason.trim())
   }
 
-  return (
-    <Modal
-      open={Boolean(vendor)}
-      onClose={onClose}
-      closeDisabled={busy}
-      title={`Reject ${vendor?.shopName ?? 'application'}?`}
-      subtitle="The applicant will see your reason when they check their status."
-      footer={
-        <>
-          <Button variant="secondary" onClick={onClose} disabled={busy}>
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            form="reject-vendor-form"
-            variant="danger"
-            disabled={busy}
-            icon={busy ? undefined : 'x'}
-          >
-            {busy ? 'Rejecting…' : 'Reject application'}
-          </Button>
-        </>
-      }
-    >
-      {vendor ? (
-        <div className="reject-context">
-          <Avatar name={vendor.ownerName} tone="rose" />
-          <div>
-            <div className="reject-context-name">{vendor.shopName}</div>
-            <div className="reject-context-meta">
-              {vendor.ownerName} · {vendor.category}
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      <form id="reject-vendor-form" onSubmit={handleSubmit} noValidate>
-        <Field
-          label="Reason for rejection"
-          htmlFor="reject-reason"
-          required
-          error={error}
-          hint={`${reason.length}/300 characters · minimum 10`}
-        >
-          <textarea
-            id="reject-reason"
-            className={`textarea ${error ? 'is-invalid' : ''}`.trim()}
-            rows={4}
-            maxLength={300}
-            disabled={busy}
-            placeholder="e.g. Shop licence and campus address could not be verified."
-            value={reason}
-            onChange={handleReasonChange}
-            aria-invalid={Boolean(error)}
-          />
-        </Field>
-      </form>
-    </Modal>
-  )
+  return <Modal open={Boolean(vendor)} onClose={onClose} closeDisabled={busy || submitting} title={`Reject ${vendor?.shopName ?? 'application'}?`} subtitle="This decision is final for this application revision. The vendor may submit a new revision later." footer={<><Button variant="secondary" onClick={onClose} disabled={busy || submitting}>Cancel</Button><Button variant="danger" onClick={submit} disabled={busy || submitting || invalid}>{busy || submitting ? 'Rejecting...' : 'Reject application'}</Button></>}>
+    {vendor ? <div className="reject-context"><Avatar name={vendor.ownerName} tone="rose" /><div><div className="reject-context-name">{vendor.shopName}</div><div className="reject-context-meta">{vendor.ownerName} / {vendor.email}</div></div></div> : null}
+    <label className="mt-4 block text-sm font-semibold text-[#321B12]">
+      Rejection reason <span aria-hidden="true">*</span>
+      <textarea
+        required
+        maxLength={500}
+        rows={4}
+        value={reason}
+        onChange={(event) => setReason(event.target.value)}
+        className="mt-1.5 w-full rounded-lg border border-[#D8C3AE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#633D29]"
+        aria-describedby="vendor-rejection-reason-count"
+      />
+      <span id="vendor-rejection-reason-count" className="mt-1 block text-right text-xs font-normal text-[#633D29]">
+        {reason.length}/500 characters
+      </span>
+    </label>
+  </Modal>
 }

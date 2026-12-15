@@ -7,7 +7,8 @@
   height: 38px;
   padding: 0 14px;
   border: 1px solid transparent;
-  border-radius: var(--radius-sm);
+  min-height: 38px;
+  border-radius: 8px;
   font-size: 12.5px;
   font-weight: 600;
   white-space: nowrap;
@@ -15,7 +16,15 @@
 }
 
 .btn:disabled {
-  opacity: 0.5;
+  opacity: 0.62;
+  cursor: not-allowed;
+}
+
+.btn:focus-visible,
+.btn-icon:focus-visible,
+.btn-link:focus-visible {
+  outline: 2px solid var(--brand-500);
+  outline-offset: 2px;
 }
 
 .btn-primary {
@@ -24,7 +33,7 @@
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #2e2e28;
+  background: #4b2c1d;
 }
 
 .btn-secondary {
@@ -41,7 +50,8 @@
 
 .btn-ghost {
   background: transparent;
-  color: var(--muted);
+  color: var(--brand-700);
+  border-color: transparent;
 }
 
 .btn-ghost:hover:not(:disabled) {
@@ -59,10 +69,11 @@
 }
 
 .btn-sm {
-  height: 30px;
-  padding: 0 10px;
-  border-radius: var(--radius-sm);
-  font-size: 11.5px;
+  height: 34px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 7px;
+  font-size: 12px;
   gap: 5px;
 }
 
@@ -114,7 +125,7 @@
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   overflow: hidden;
 }
 
@@ -123,10 +134,12 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
+  flex-wrap: wrap;
   padding: 20px 22px 0;
 }
 
 .card-head-main {
+  flex: 1 1 220px;
   min-width: 0;
 }
 
@@ -135,12 +148,15 @@
   font-size: 14.5px;
   font-weight: 600;
   letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
 }
 
 .card-subtitle {
   margin-top: 4px;
   color: var(--muted);
   font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .card-body {
@@ -188,11 +204,14 @@
 }
 
 .stat-label {
+  display: block;
   color: var(--muted);
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .stat-value {
@@ -298,13 +317,13 @@
 
 /* Flat dot + label status used inside tables and detail views */
 .badge-status {
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-muted);
   color: var(--text);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 11px;
+  font-weight: 600;
   letter-spacing: 0;
   gap: 7px;
 }
@@ -314,17 +333,14 @@
   height: 6px;
 }
 
-.badge-status.badge-neutral,
-.badge-status.badge-primary,
-.badge-status.badge-info,
-.badge-status.badge-success,
-.badge-status.badge-warning,
-.badge-status.badge-danger,
-.badge-status.badge-violet,
-.badge-status.badge-teal {
-  border: 0;
-  background: transparent;
-}
+.badge-status.badge-neutral { background: var(--surface-muted); border-color: var(--border); color: var(--muted); }
+.badge-status.badge-primary { background: var(--brand-50); border-color: var(--brand-200); color: var(--brand-700); }
+.badge-status.badge-info { background: #eef2f5; border-color: #dde5eb; color: var(--info-600); }
+.badge-status.badge-success { background: #eaf2ed; border-color: #d3e4d9; color: var(--success-700); }
+.badge-status.badge-warning { background: #f6f0e4; border-color: #eaddc4; color: var(--warning-700); }
+.badge-status.badge-danger { background: var(--danger-50); border-color: #eed6ce; color: var(--danger-700); }
+.badge-status.badge-violet { background: #efedf2; border-color: #e0dae7; color: var(--violet-600); }
+.badge-status.badge-teal { background: #e9f1f0; border-color: #d4e5e3; color: var(--teal-600); }
 
 /* ---------- Toolbar, search, tabs ---------- */
 .toolbar {
@@ -451,6 +467,16 @@
   padding: 14px 20px;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
+}
+
+.table td,
+.table th {
+  min-width: 0;
+}
+
+.table .cell-main,
+.table .cell-sub {
+  overflow-wrap: anywhere;
 }
 
 .table tbody tr:last-child td {
@@ -616,7 +642,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  min-width: 160px;
+  min-width: 0;
 }
 
 .order-id {
@@ -714,7 +740,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  min-width: 230px;
+  min-width: 0;
 }
 
 .product-cell-text {
@@ -725,6 +751,7 @@
   color: var(--ink);
   font-weight: 600;
   line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 /* ---------- Forms ---------- */
@@ -792,8 +819,8 @@
 .input:focus,
 .select:focus,
 .textarea:focus {
-  border-color: var(--ink);
-  box-shadow: 0 0 0 3px rgba(23, 23, 20, 0.07);
+  border-color: var(--brand-600);
+  box-shadow: 0 0 0 3px rgba(99, 61, 41, 0.12);
 }
 
 .input::placeholder,

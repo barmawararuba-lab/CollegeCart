@@ -20,6 +20,7 @@ public class ListingResponse {
     private List<String> imageUrls;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    private Long sellerId;
     private String sellerDisplayName;
 
     public ListingResponse(StudentListing listing) {
@@ -36,6 +37,7 @@ public class ListingResponse {
                 .toList();
         this.createdAt = listing.getCreatedAt();
         this.updatedAt = listing.getUpdatedAt();
+        this.sellerId = listing.getSeller().getId();
         this.sellerDisplayName = listing.getSeller().getFullName();
     }
 
@@ -85,5 +87,9 @@ public class ListingResponse {
 
     public String getSellerDisplayName() {
         return sellerDisplayName;
+    }
+
+    public Long getSellerId() {
+        return sellerId;
     }
 }

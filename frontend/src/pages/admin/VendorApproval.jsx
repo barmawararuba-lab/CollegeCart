@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import Avatar from '../../components/ui/Avatar'
-import Badge, { StatusBadge } from '../../components/ui/Badge'
+import { StatusBadge } from '../../components/ui/Badge'
 import Button from '../../components/ui/Button'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import PageHeader from '../../components/ui/PageHeader'
@@ -9,7 +9,6 @@ import { EmptyState, ErrorState, PageSkeleton } from '../../components/ui/StateV
 import Icon from '../../components/Icon'
 import { useAppData } from '../../context/useAppData'
 import { useToast } from '../../context/useToast'
-import { formatRelativeTime } from '../../utils/format'
 import RejectVendorDialog from './RejectVendorDialog'
 import VendorDetailsModal from './VendorDetailsModal'
 
@@ -22,7 +21,7 @@ const AVATAR_TONES = {
 }
 
 export default function VendorApproval() {
-  const { vendors, loading, error, reload, reviewVendor } = useAppData()
+  const { vendors, adminResources, reload, reviewVendor } = useAppData()
   const { toast } = useToast()
 
   const [statusFilter, setStatusFilter] = useState('Pending')
@@ -53,7 +52,7 @@ export default function VendorApproval() {
         vendor.shopName.toLowerCase().includes(term) ||
         vendor.ownerName.toLowerCase().includes(term) ||
         vendor.email.toLowerCase().includes(term) ||
-        vendor.category.toLowerCase().includes(term)
+        (vendor.description || '').toLowerCase().includes(term)
 
       return matchesStatus && matchesTerm
     })
@@ -86,7 +85,7 @@ export default function VendorApproval() {
     try {
       await reviewVendor(rejectTarget.id, 'Rejected', reason)
       toast.success(
-        `${rejectTarget.shopName} was rejected. The applicant can see your reason.`,
+        `${rejectTarget.shopName} was rejected. `,
       )
       setRejectTarget(null)
       setDetailsId(null)
@@ -97,8 +96,8 @@ export default function VendorApproval() {
     }
   }
 
-  if (loading) return <PageSkeleton />
-  if (error) return <ErrorState message={error} onRetry={reload} />
+  if (adminResources.vendors.loading) return <PageSkeleton />
+  if (adminResources.vendors.error) return <ErrorState message={adminResources.vendors.error} onRetry={() => reload('vendors')} />
 
   return (
     <div className="page">
@@ -110,7 +109,7 @@ export default function VendorApproval() {
       <div className="info-banner">
         <span>
           <strong>Review before you approve.</strong> Check the shop name,
-          student ID and campus address. Approving gives the applicant access to
+          contact details, shop description and campus address. Approving gives the applicant access to
           the vendor workspace and storefront.
         </span>
       </div>
@@ -139,7 +138,7 @@ export default function VendorApproval() {
           <SearchInput
             value={search}
             onChange={setSearch}
-            placeholder="Search by shop, owner, email or category…"
+            placeholder="Search by shop, owner, email or descriptionÃ¢â‚¬Â¦"
             ariaLabel="Search vendor applications"
           />
           <span className="toolbar-meta">
@@ -154,7 +153,7 @@ export default function VendorApproval() {
               <thead>
                 <tr>
                   <th>Vendor</th>
-                  <th>Category</th>
+                  <th>Shop description</th>
                   <th>Submitted</th>
                   <th>Status</th>
                   <th className="align-right">Actions</th>
@@ -172,17 +171,17 @@ export default function VendorApproval() {
                         <div className="identity-text">
                           <div className="cell-main">{vendor.shopName}</div>
                           <div className="cell-sub">
-                            {vendor.ownerName} · {vendor.ownerRollNo}
+                            {vendor.ownerName} · {vendor.email}
                           </div>
                         </div>
                       </div>
                     </td>
                     <td data-label="Category">
-                      <Badge tone="neutral">{vendor.category}</Badge>
+                      <span className="cell-sub">{vendor.description || 'No shop description provided'}</span>
                     </td>
                     <td data-label="Submitted">
                       <div className="cell-main">
-                        {formatRelativeTime(vendor.submittedAt)}
+                        {vendor.submittedAt ? `${String(vendor.submittedAt).replace('T', ' ')}${vendor.legacyImport ? ' (historical; timezone not recorded)' : ' UTC'}` : 'Not available in historical records'}
                       </div>
                       <div className="cell-sub">{vendor.campusLocation}</div>
                     </td>
@@ -288,8 +287,8 @@ export default function VendorApproval() {
         message={
           <>
             This gives <strong>{approveTarget?.ownerName}</strong> access to the
-            vendor workspace and makes their store visible to students. You can
-            review this decision later.
+            vendor workspace and makes their store available to students. This
+            decision is final and cannot be reversed through the admin workflow.
           </>
         }
         confirmLabel="Approve vendor"

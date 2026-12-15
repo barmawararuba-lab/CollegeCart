@@ -29,18 +29,21 @@ public class ProductService {
     private final UserRepository userRepository;
     private final VendorProfileRepository vendorProfileRepository;
     private final VendorApprovalChecker vendorApprovalChecker;
+    private final ActivityLogService activityLogService;
 
     public ProductService(
             ProductRepository productRepository,
             CategoryRepository categoryRepository,
             UserRepository userRepository,
             VendorProfileRepository vendorProfileRepository,
-            VendorApprovalChecker vendorApprovalChecker) {
+            VendorApprovalChecker vendorApprovalChecker,
+            ActivityLogService activityLogService) {
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
         this.userRepository = userRepository;
         this.vendorProfileRepository = vendorProfileRepository;
         this.vendorApprovalChecker = vendorApprovalChecker;
+        this.activityLogService = activityLogService;
     }
 
     @Transactional(readOnly = true)
@@ -76,7 +79,13 @@ public class ProductService {
         product.setCategory(category);
         product.setVendorProfile(vendorProfile);
 
-        return new ProductResponse(productRepository.save(product));
+        Product savedProduct = productRepository.save(product);
+        activityLogService.record(
+                "PRODUCT_CREATED",
+                vendorProfile.getShopName() + " created product " + savedProduct.getName() + ".",
+                vendorProfile.getUser(),
+                null);
+        return new ProductResponse(savedProduct);
     }
 
     @Transactional
@@ -96,7 +105,13 @@ public class ProductService {
         product.setImageUrl(request.getImageUrl());
         product.setCategory(category);
 
-        return new ProductResponse(productRepository.save(product));
+        Product savedProduct = productRepository.save(product);
+        activityLogService.record(
+                "PRODUCT_UPDATED",
+                vendorProfile.getShopName() + " updated product " + savedProduct.getName() + ".",
+                vendorProfile.getUser(),
+                null);
+        return new ProductResponse(savedProduct);
     }
 
     @Transactional
@@ -107,6 +122,11 @@ public class ProductService {
 
         product.setActive(false);
         productRepository.save(product);
+        activityLogService.record(
+                "PRODUCT_DELETED",
+                vendorProfile.getShopName() + " removed product " + product.getName() + ".",
+                vendorProfile.getUser(),
+                null);
     }
 
     @Transactional(readOnly = true)
@@ -154,5 +174,13 @@ public class ProductService {
 
     private java.util.Optional<Product> findOwnedProduct(Long productId, Long vendorProfileId) {
         return productRepository.findByIdAndVendorProfileId(productId, vendorProfileId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ProductResponse> findAllProductsForAdmin() {
+        return productRepository.findAll()
+                .stream()
+                .map(ProductResponse::new)
+                .toList();
     }
 }

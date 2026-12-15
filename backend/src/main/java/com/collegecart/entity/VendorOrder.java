@@ -50,6 +50,24 @@ public class VendorOrder {
     @JoinColumn(name = "vendor_profile_id", nullable = false)
     private VendorProfile vendorProfile;
 
+    @Column(name = "vendor_order_number", unique = true, length = 50)
+    private String orderNumber;
+
+    @Column(name = "pickup_otp_ciphertext", length = 128)
+    private String pickupOtpCiphertext;
+
+    @Column(name = "pickup_otp_hmac", length = 64)
+    private String pickupOtpHmac;
+
+    @Column(name = "pickup_otp_expires_at")
+    private LocalDateTime pickupOtpExpiresAt;
+
+    @Column(name = "pickup_otp_attempts", nullable = false, columnDefinition = "integer not null default 0")
+    private int pickupOtpAttempts;
+
+    @Column(name = "pickup_otp_used_at")
+    private LocalDateTime pickupOtpUsedAt;
+
     @NotNull(message = "Vendor order total is required")
     @DecimalMin(value = "0.00", message = "Vendor order total cannot be negative")
     @Digits(integer = 12, fraction = 2, message = "Vendor order total supports up to two decimal places")
@@ -111,6 +129,19 @@ public class VendorOrder {
     public void setVendorProfile(VendorProfile vendorProfile) {
         this.vendorProfile = vendorProfile;
     }
+
+    public String getOrderNumber() { return orderNumber; }
+    public void setOrderNumber(String orderNumber) { this.orderNumber = orderNumber; }
+    public String getPickupOtpCiphertext() { return pickupOtpCiphertext; }
+    public void setPickupOtpCiphertext(String pickupOtpCiphertext) { this.pickupOtpCiphertext = pickupOtpCiphertext; }
+    public String getPickupOtpHmac() { return pickupOtpHmac; }
+    public void setPickupOtpHmac(String pickupOtpHmac) { this.pickupOtpHmac = pickupOtpHmac; }
+    public LocalDateTime getPickupOtpExpiresAt() { return pickupOtpExpiresAt; }
+    public void setPickupOtpExpiresAt(LocalDateTime pickupOtpExpiresAt) { this.pickupOtpExpiresAt = pickupOtpExpiresAt; }
+    public int getPickupOtpAttempts() { return pickupOtpAttempts; }
+    public void setPickupOtpAttempts(int pickupOtpAttempts) { this.pickupOtpAttempts = pickupOtpAttempts; }
+    public LocalDateTime getPickupOtpUsedAt() { return pickupOtpUsedAt; }
+    public void setPickupOtpUsedAt(LocalDateTime pickupOtpUsedAt) { this.pickupOtpUsedAt = pickupOtpUsedAt; }
 
     public BigDecimal getTotal() {
         return total;

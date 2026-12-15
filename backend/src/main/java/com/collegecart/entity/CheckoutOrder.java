@@ -29,10 +29,11 @@ import java.util.List;
 @Entity
 @Table(
         name = "checkout_orders",
-        uniqueConstraints = @UniqueConstraint(
-                name = "uk_checkout_orders_order_number",
-                columnNames = "order_number"
-        ),
+        uniqueConstraints = {
+            @UniqueConstraint(name = "uk_checkout_orders_order_number", columnNames = "order_number"),
+            @UniqueConstraint(name = "uk_checkout_orders_student_idempotency",
+                    columnNames = {"student_id", "idempotency_key"})
+        },
         indexes = @Index(name = "idx_checkout_orders_student_placed", columnList = "student_id, placed_at")
 )
 public class CheckoutOrder {
@@ -68,6 +69,9 @@ public class CheckoutOrder {
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_method", nullable = false, length = 20)
     private PaymentMethod paymentMethod;
+
+    @Column(name = "idempotency_key", length = 100)
+    private String idempotencyKey;
 
     @OneToMany(mappedBy = "checkoutOrder", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<VendorOrder> vendorOrders = new ArrayList<>();
@@ -137,6 +141,9 @@ public class CheckoutOrder {
     public void setPaymentMethod(PaymentMethod paymentMethod) {
         this.paymentMethod = paymentMethod;
     }
+
+    public String getIdempotencyKey() { return idempotencyKey; }
+    public void setIdempotencyKey(String idempotencyKey) { this.idempotencyKey = idempotencyKey; }
 
     public List<VendorOrder> getVendorOrders() {
         return vendorOrders;

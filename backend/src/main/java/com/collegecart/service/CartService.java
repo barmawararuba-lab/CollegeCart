@@ -88,7 +88,7 @@ public class CartService {
             Authentication authentication) {
         User student = resolveActiveStudent(authentication);
         int quantity = requireValidQuantity(request.getQuantity());
-        Cart cart = findCart(student);
+        Cart cart = findCartForUpdate(student);
         CartItem cartItem = cartItemRepository.findByIdAndCartId(cartItemId, cart.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Cart item not found"));
 
@@ -102,7 +102,7 @@ public class CartService {
     @Transactional
     public void removeItem(Long cartItemId, Authentication authentication) {
         User student = resolveActiveStudent(authentication);
-        Cart cart = findCart(student);
+        Cart cart = findCartForUpdate(student);
         CartItem cartItem = cartItemRepository.findByIdAndCartId(cartItemId, cart.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Cart item not found"));
         cartItemRepository.delete(cartItem);
@@ -127,7 +127,7 @@ public class CartService {
     }
 
     private Cart getOrCreateCart(User student) {
-        return cartRepository.findByUserId(student.getId())
+        return cartRepository.findByUserIdForUpdate(student.getId())
                 .orElseGet(() -> {
                     Cart cart = new Cart();
                     cart.setUser(student);
@@ -135,8 +135,8 @@ public class CartService {
                 });
     }
 
-    private Cart findCart(User student) {
-        return cartRepository.findByUserId(student.getId())
+    private Cart findCartForUpdate(User student) {
+        return cartRepository.findByUserIdForUpdate(student.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Cart not found"));
     }
 

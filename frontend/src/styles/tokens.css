@@ -1,26 +1,26 @@
 :root {
-  /* Single restrained accent — deep campus green */
-  --brand-50: #f1f5f1;
-  --brand-100: #e4ece5;
-  --brand-200: #cbdccd;
-  --brand-500: #3d7558;
-  --brand-600: #2c5c46;
-  --brand-700: #244c3a;
-  --brand-800: #1d3e30;
+  /* Single restrained accent â€” deep campus green */
+  --brand-50: #f7efe5;
+  --brand-100: #efe1d2;
+  --brand-200: #e8d5c1;
+  --brand-500: #a8795d;
+  --brand-600: #633d29;
+  --brand-700: #4b2c1d;
+  --brand-800: #321b12;
 
   /* Charcoal typography on a warm neutral canvas */
-  --ink: #171714;
-  --text: #3c3c36;
-  --muted: #6c6c63;
-  --soft: #9a9a90;
+  --ink: #321b12;
+  --text: #4b382d;
+  --muted: #715744;
+  --soft: #927560;
 
-  --bg: #fafaf8;
-  --surface: #ffffff;
-  --surface-muted: #f5f4ef;
-  --border: #e6e4dc;
-  --border-strong: #d5d2c8;
+  --bg: #f7efe5;
+  --surface: #fffcf8;
+  --surface-muted: #f1e5d8;
+  --border: #e2cebb;
+  --border-strong: #cdb39b;
 
-  /* Status tones — muted, print-like */
+  /* Status tones â€” muted, print-like */
   --success-600: #2e7d5b;
   --success-700: #246146;
   --warning-600: #a2711f;
@@ -33,10 +33,10 @@
   --teal-600: #3b7d7a;
 
   /* Light sidebar */
-  --sidebar-bg: #ffffff;
-  --sidebar-bg-soft: #f6f5f1;
-  --sidebar-text: #6c6c63;
-  --sidebar-strong: #171714;
+  --sidebar-bg: #fffcf8;
+  --sidebar-bg-soft: #f1e5d8;
+  --sidebar-text: #715744;
+  --sidebar-strong: #321b12;
 
   --radius-sm: 4px;
   --radius-md: 6px;
@@ -51,3 +51,55 @@
   --sidebar-width: 248px;
   --topbar-height: 64px;
 }
+
+/* Administrator workspace: warm, restrained campus palette */
+.role-admin {
+  --brand-50: #f7efe5;
+  --brand-100: #efe1d2;
+  --brand-200: #e8d5c1;
+  --brand-500: #a8795d;
+  --brand-600: #633d29;
+  --brand-700: #4b2c1d;
+  --brand-800: #321b12;
+  --ink: #321b12;
+  --text: #4b382d;
+  --muted: #715744;
+  --soft: #927560;
+  --bg: #f7efe5;
+  --surface: #fffcf8;
+  --surface-muted: #f1e5d8;
+  --border: #e2cebb;
+  --border-strong: #cdb39b;
+  --sidebar-bg: #321b12;
+  --sidebar-bg-soft: #42291e;
+  --sidebar-text: #e8d5c1;
+  --sidebar-strong: #fffcf8;
+  --success-600: #386348;
+  --danger-600: #9b453e;
+  --danger-700: #78342e;
+}
+
+.role-admin .sidebar { border-color: #503326; }
+.role-admin .brand-mark { background: #a8795d; color: #fffaf4; }
+.role-admin .brand-name,
+.role-admin .sidebar .account-name { color: #fffcf8; }
+.role-admin .brand-sub,
+.role-admin .sidebar .account-role,
+.role-admin .sidebar .nav-label { color: #cbb29f; }
+.role-admin .sidebar-role { color: #e8d5c1; }
+.role-admin .role-dot { background: #e8d5c1; }
+.role-admin .nav-link svg { color: #cbb29f; }
+.role-admin .nav-link:hover { color: #fffaf4; background: #42291e; }
+.role-admin .nav-link.is-active { color: #321b12; background: #e8d5c1; box-shadow: inset 3px 0 #a8795d; }
+.role-admin .nav-link.is-active svg { color: #633d29; }
+.role-admin .nav-count { color: #321b12; background: #f7efe5; border-color: #cdb39b; }
+.role-admin .sidebar-footer { border-color: #503326; }
+.role-admin .sidebar-switch { color: #e8d5c1; background: transparent; border: 0; cursor: pointer; text-align: left; }
+.role-admin .sidebar-switch:hover { color: #fff; }
+.role-admin .topbar { background: #fffcf8; }
+.role-admin .topbar-collapse { display: inline-flex; }
+.role-admin .topbar-logout { border: 0; background: transparent; color: #633d29; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+.role-admin .topbar-logout:hover { color: #321b12; text-decoration: underline; }
+.role-admin .nav-link { width: 100%; border: 0; background: transparent; text-align: left; cursor: pointer; font: inherit; }
+.role-admin .nav-link.is-active { background: #e8d5c1; }
+.role-admin .sidebar-collapsed .sidebar { width: 72px; }

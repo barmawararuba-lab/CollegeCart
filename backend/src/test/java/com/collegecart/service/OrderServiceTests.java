@@ -1,6 +1,7 @@
 package com.collegecart.service;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -9,6 +10,8 @@ import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -18,6 +21,7 @@ import com.collegecart.dto.CheckoutRequest;
 import com.collegecart.dto.OrderItemResponse;
 import com.collegecart.dto.VendorOrderResponse;
 import com.collegecart.dto.VendorOrderStatusUpdateRequest;
+import com.collegecart.dto.VendorPickupOtpVerificationResponse;
 import com.collegecart.entity.Cart;
 import com.collegecart.entity.CartItem;
 import com.collegecart.entity.CheckoutOrder;
@@ -41,6 +45,8 @@ import com.collegecart.repository.UserRepository;
 import com.collegecart.repository.VendorOrderRepository;
 import com.collegecart.repository.VendorProfileRepository;
 import com.collegecart.security.VendorApprovalChecker;
+import com.collegecart.service.ActivityLogService;
+import com.collegecart.service.VendorOrderPickupOtpService;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -55,6 +61,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.server.ResponseStatusException;
 
 @ExtendWith(MockitoExtension.class)
 class OrderServiceTests {
@@ -68,6 +75,8 @@ class OrderServiceTests {
     @Mock private VendorOrderRepository vendorOrderRepository;
     @Mock private VendorProfileRepository vendorProfileRepository;
     @Mock private VendorApprovalChecker vendorApprovalChecker;
+    @Mock private ActivityLogService activityLogService;
+    @Mock private VendorOrderPickupOtpService vendorOrderPickupOtpService;
     @Mock private Authentication authentication;
 
     @InjectMocks
@@ -94,7 +103,7 @@ class OrderServiceTests {
         givenStudentAuthentication();
 
         assertThrows(AccessDeniedException.class,
-                () -> orderService.placeOrder(checkoutRequest(), authentication));
+                () -> orderService.placeOrder(checkoutRequest(), "checkout-key-student-001", authentication));
         verify(cartRepository, never()).findByUserId(10L);
     }
 
@@ -104,18 +113,29 @@ class OrderServiceTests {
         givenStudentAuthentication();
 
         assertThrows(AccessDeniedException.class,
-                () -> orderService.placeOrder(checkoutRequest(), authentication));
+                () -> orderService.placeOrder(checkoutRequest(), "checkout-key-student-001", authentication));
         verify(cartRepository, never()).findByUserId(10L);
+    }
+
+    @Test
+    void checkoutRejectsOnlinePaymentMethods() {
+        givenStudentAuthentication();
+        CheckoutRequest request = checkoutRequest();
+        request.setPaymentMethod(PaymentMethod.UPI);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> orderService.placeOrder(request, "checkout-key-student-001", authentication));
+        verify(cartRepository, never()).findByUserIdForUpdate(10L);
     }
 
     @Test
     void rejectsEmptyOrMissingCart() {
         givenStudentAuthentication();
-        when(cartRepository.findByUserId(10L)).thenReturn(Optional.of(cart));
+        when(cartRepository.findByUserIdForUpdate(10L)).thenReturn(Optional.of(cart));
         when(cartItemRepository.findByCartIdOrderByIdAsc(20L)).thenReturn(List.of());
 
         assertThrows(IllegalArgumentException.class,
-                () -> orderService.placeOrder(checkoutRequest(), authentication));
+                () -> orderService.placeOrder(checkoutRequest(), "checkout-key-student-001", authentication));
         verify(productRepository, never()).findAllByIdInSortedForUpdate(anyCollection());
         verify(checkoutOrderRepository, never()).save(any(CheckoutOrder.class));
         verify(cartItemRepository, never()).deleteAll(any());
@@ -127,11 +147,13 @@ class OrderServiceTests {
         CartItem cartItem = cartItem(50L, product, 2);
         givenCheckout(List.of(cartItem), List.of(product));
 
-        CheckoutOrderResponse response = orderService.placeOrder(checkoutRequest(), authentication);
+        CheckoutOrderResponse response = placeCheckout();
 
         assertEquals(new BigDecimal("8.50"), response.getTotal());
+        assertEquals(com.collegecart.util.OfficialPickupLocation.ADDRESS, response.getPickupNote());
         assertEquals(1, response.getVendorOrders().size());
         VendorOrderResponse vendorResponse = response.getVendorOrders().get(0);
+        assertEquals(com.collegecart.util.OfficialPickupLocation.ADDRESS, vendorResponse.getPickupNote());
         assertEquals(new BigDecimal("8.50"), vendorResponse.getTotal());
         assertEquals(OrderStatus.PENDING, vendorResponse.getStatus());
         assertEquals(1, vendorResponse.getItems().size());
@@ -151,11 +173,68 @@ class OrderServiceTests {
         verify(checkoutOrderRepository).save(orderCaptor.capture());
         assertEquals(student, orderCaptor.getValue().getStudent());
         assertEquals(PaymentMethod.CASH, orderCaptor.getValue().getPaymentMethod());
+        assertEquals(com.collegecart.util.OfficialPickupLocation.ADDRESS,
+                orderCaptor.getValue().getPickupNote());
         assertEquals(1, orderCaptor.getValue().getVendorOrders().size());
         assertEquals("Notebook", orderCaptor.getValue().getVendorOrders().get(0)
                 .getItems().get(0).getProductNameSnapshot());
         assertEquals(new BigDecimal("4.25"), orderCaptor.getValue().getVendorOrders().get(0)
                 .getItems().get(0).getUnitPriceSnapshot());
+    }
+
+    @Test
+    void idempotentRetryReturnsOriginalOrderWithoutDeductingStockTwice() {
+        Product product = product(100L, vendorProfile, "Notebook", null, "4.25", 8, true);
+        CartItem cartItem = cartItem(50L, product, 2);
+        givenCheckout(List.of(cartItem), List.of(product));
+        CheckoutRequest request = checkoutRequest();
+        request.setQuoteToken(orderService.quoteCheckout(authentication).quoteToken());
+        CheckoutOrder order = checkoutOrder(70L);
+        order.setTotal(new BigDecimal("8.50"));
+        when(checkoutOrderRepository.findByStudentIdAndIdempotencyKey(10L, "checkout-key-student-001"))
+                .thenReturn(Optional.empty(), Optional.empty(), Optional.of(order));
+
+        CheckoutOrderResponse first = orderService.placeOrder(request, "checkout-key-student-001", authentication);
+        CheckoutOrderResponse retry = orderService.placeOrder(request, "checkout-key-student-001", authentication);
+
+        assertEquals(first.getId(), retry.getId());
+        assertEquals(6, product.getStock());
+        verify(checkoutOrderRepository).save(any(CheckoutOrder.class));
+        verify(productRepository).saveAll(List.of(product));
+        verify(cartItemRepository).deleteAll(List.of(cartItem));
+    }
+
+    @Test
+    void retryAfterCommittedOrderReturnsItBeforeCheckingTheNowEmptyCart() {
+        givenStudentAuthentication();
+        CheckoutOrder committedOrder = checkoutOrder(70L);
+        committedOrder.setTotal(new BigDecimal("8.50"));
+        when(checkoutOrderRepository.findByStudentIdAndIdempotencyKey(10L, "checkout-key-student-001"))
+                .thenReturn(Optional.of(committedOrder));
+
+        CheckoutOrderResponse retry = orderService.placeOrder(
+                checkoutRequest(), "checkout-key-student-001", authentication);
+
+        assertEquals(70L, retry.getId());
+        verify(cartRepository, never()).findByUserIdForUpdate(10L);
+        verify(checkoutOrderRepository, never()).save(any(CheckoutOrder.class));
+    }
+
+    @Test
+    void changedPriceRequiresStudentToReviewFreshQuoteBeforeCheckout() {
+        Product product = product(100L, vendorProfile, "Notebook", null, "4.25", 8, true);
+        CartItem item = cartItem(50L, product, 2);
+        givenCheckout(List.of(item), List.of(product));
+        CheckoutRequest request = checkoutRequest();
+        request.setQuoteToken(orderService.quoteCheckout(authentication).quoteToken());
+        product.setPrice(new BigDecimal("4.50"));
+
+        assertThrows(ResponseStatusException.class,
+                () -> orderService.placeOrder(request, "checkout-key-student-001", authentication));
+
+        assertEquals(8, product.getStock());
+        verify(checkoutOrderRepository, never()).save(any(CheckoutOrder.class));
+        verify(cartItemRepository, never()).deleteAll(any());
     }
 
     @Test
@@ -169,10 +248,12 @@ class OrderServiceTests {
         CartItem secondItem = cartItem(51L, secondProduct, 3);
         givenCheckout(List.of(firstItem, secondItem), List.of(secondProduct, firstProduct));
 
-        CheckoutOrderResponse response = orderService.placeOrder(checkoutRequest(), authentication);
+        CheckoutOrderResponse response = placeCheckout();
 
         assertEquals(2, response.getVendorOrders().size());
         assertEquals(new BigDecimal("30.70"), response.getTotal());
+        assertNotEquals(response.getVendorOrders().get(0).getOrderNumber(),
+                response.getVendorOrders().get(1).getOrderNumber());
         assertEquals(new BigDecimal("20.50"), response.getVendorOrders().get(0).getTotal());
         assertEquals(new BigDecimal("10.20"), response.getVendorOrders().get(1).getTotal());
         assertEquals("Campus Books", response.getVendorOrders().get(0).getVendorShopName());
@@ -216,12 +297,12 @@ class OrderServiceTests {
         Product cartProduct = product(100L, vendorProfile, "Notebook", null, "4.25", 8, true);
         CartItem cartItem = cartItem(50L, cartProduct, 2);
         givenStudentAuthentication();
-        when(cartRepository.findByUserId(10L)).thenReturn(Optional.of(cart));
+        when(cartRepository.findByUserIdForUpdate(10L)).thenReturn(Optional.of(cart));
         when(cartItemRepository.findByCartIdOrderByIdAsc(20L)).thenReturn(List.of(cartItem));
         when(productRepository.findAllByIdInSortedForUpdate(anyCollection())).thenReturn(List.of());
 
         assertThrows(ResourceNotFoundException.class,
-                () -> orderService.placeOrder(checkoutRequest(), authentication));
+                () -> orderService.placeOrder(checkoutRequest(), "checkout-key-student-001", authentication));
         verify(checkoutOrderRepository, never()).save(any(CheckoutOrder.class));
         verify(productRepository, never()).saveAll(any());
         verify(cartItemRepository, never()).deleteAll(any());
@@ -310,8 +391,7 @@ class OrderServiceTests {
                 new StatusTransition(OrderStatus.PENDING, OrderStatus.CANCELLED),
                 new StatusTransition(OrderStatus.ACCEPTED, OrderStatus.PREPARING),
                 new StatusTransition(OrderStatus.ACCEPTED, OrderStatus.CANCELLED),
-                new StatusTransition(OrderStatus.PREPARING, OrderStatus.READY_FOR_PICKUP),
-                new StatusTransition(OrderStatus.READY_FOR_PICKUP, OrderStatus.COMPLETED));
+                new StatusTransition(OrderStatus.PREPARING, OrderStatus.READY_FOR_PICKUP));
 
         for (StatusTransition transition : transitions) {
             vendorOrder.setStatus(transition.from());
@@ -327,6 +407,7 @@ class OrderServiceTests {
             assertEquals("status note", latestHistory.getNote());
             assertTrue(latestHistory.getChangedAt() != null);
         }
+        verify(vendorOrderPickupOtpService, times(1)).issue(vendorOrder);
     }
 
     @Test
@@ -351,9 +432,144 @@ class OrderServiceTests {
                 assertEquals(current, vendorOrder.getStatus());
             }
         }
-        assertEquals(30, invalidTransitions);
+        assertEquals(31, invalidTransitions);
         assertTrue(vendorOrder.getStatusHistory().isEmpty());
         verify(orderItemRepository, never()).findByVendorOrderIdOrderByIdAsc(80L);
+        verify(vendorOrderPickupOtpService, never()).issue(any(VendorOrder.class));
+    }
+
+    @Test
+    void studentVendorOrderDetailsAreScopedAndRevealOtpOnlyWhenOtpServiceAllowsIt() {
+        givenStudentAuthentication();
+        VendorOrder order = vendorOrder(80L, vendorProfile, OrderStatus.READY_FOR_PICKUP);
+        order.getCheckoutOrder().setPickupNote("Student Centre counter");
+        when(vendorOrderRepository.findByIdAndCheckoutOrderStudentId(80L, 10L))
+                .thenReturn(Optional.of(order));
+        when(vendorOrderPickupOtpService.readForStudent(order)).thenReturn("001234");
+
+        VendorOrderResponse response = orderService.findStudentVendorOrder(80L, authentication);
+
+        assertEquals("Campus Books", response.getVendorShopName());
+        assertEquals("CC-TEST-70", response.getOrderNumber());
+        assertEquals(com.collegecart.util.OfficialPickupLocation.ADDRESS, response.getPickupNote());
+        assertEquals("001234", response.getPickupOtp());
+        assertTrue(response.getPickupOtp().matches("\\d{6}"));
+        verify(vendorOrderRepository).findByIdAndCheckoutOrderStudentId(80L, 10L);
+        when(vendorOrderRepository.findByIdAndCheckoutOrderStudentId(80L, 10L))
+                .thenReturn(Optional.empty());
+        assertThrows(ResourceNotFoundException.class,
+                () -> orderService.findStudentVendorOrder(80L, authentication));
+    }
+
+    @Test
+    void wrongPickupOtpIncrementsAttemptsAndNeverCompletesOrder() {
+        givenVendorAuthentication(true, true);
+        VendorOrder order = vendorOrder(80L, vendorProfile, OrderStatus.READY_FOR_PICKUP);
+        order.setPickupOtpAttempts(0);
+        order.setPickupOtpHmac("test-hmac");
+        when(vendorOrderRepository.findByIdAndVendorProfileIdForUpdate(80L, 40L))
+                .thenReturn(Optional.of(order));
+        when(vendorOrderPickupOtpService.isExpired(order)).thenReturn(false);
+        when(vendorOrderPickupOtpService.matches(order, "111222")).thenReturn(false);
+
+        VendorPickupOtpVerificationResponse response = orderService.verifyVendorPickupOtp(
+                80L, "111222", authentication);
+
+        assertEquals(false, response.verified());
+        assertEquals(4, response.attemptsRemaining());
+        assertEquals(1, order.getPickupOtpAttempts());
+        assertEquals(OrderStatus.READY_FOR_PICKUP, order.getStatus());
+        verify(vendorOrderRepository).save(order);
+    }
+
+    @Test
+    void correctPickupOtpCompletesOnlyOwnedReadyOrderAndConsumesOtp() {
+        givenVendorAuthentication(true, true);
+        VendorOrder order = vendorOrder(80L, vendorProfile, OrderStatus.READY_FOR_PICKUP);
+        order.setPickupOtpAttempts(0);
+        order.setPickupOtpHmac("test-hmac");
+        order.setPickupOtpCiphertext("encrypted-otp");
+        when(vendorOrderRepository.findByIdAndVendorProfileIdForUpdate(80L, 40L))
+                .thenReturn(Optional.of(order));
+        when(vendorOrderPickupOtpService.isExpired(order)).thenReturn(false);
+        when(vendorOrderPickupOtpService.matches(order, "001234")).thenReturn(true);
+        doAnswer(invocation -> {
+            order.setPickupOtpCiphertext(null);
+            order.setPickupOtpHmac(null);
+            return null;
+        }).when(vendorOrderPickupOtpService).clear(order);
+        when(vendorOrderRepository.save(order)).thenReturn(order);
+
+        VendorPickupOtpVerificationResponse response = orderService.verifyVendorPickupOtp(
+                80L, "001234", authentication);
+
+        assertTrue(response.verified());
+        assertEquals(OrderStatus.COMPLETED, order.getStatus());
+        assertTrue(order.getPickupOtpUsedAt() != null);
+        assertNull(order.getPickupOtpCiphertext());
+        assertNull(order.getPickupOtpHmac());
+        assertEquals(OrderStatus.COMPLETED, order.getStatusHistory().get(0).getNewStatus());
+
+        when(vendorOrderRepository.findByIdAndVendorProfileIdForUpdate(80L, 40L))
+                .thenReturn(Optional.of(order));
+        VendorPickupOtpVerificationResponse reuse = orderService.verifyVendorPickupOtp(
+                80L, "001234", authentication);
+        assertEquals(false, reuse.verified());
+        assertEquals(OrderStatus.COMPLETED, order.getStatus());
+        verify(vendorOrderPickupOtpService, times(1)).matches(order, "001234");
+    }
+
+    @Test
+    void completingOneVendorOrderDoesNotCompleteAnotherVendorsOrder() {
+        givenVendorAuthentication(true, true);
+        VendorOrder first = vendorOrder(80L, vendorProfile, OrderStatus.READY_FOR_PICKUP);
+        VendorProfile secondProfile = vendorProfile(
+                41L, user(31L, "vendor2@example.edu", Role.VENDOR, true),
+                ApprovalStatus.APPROVED, "Campus Tech");
+        VendorOrder second = vendorOrder(81L, secondProfile, OrderStatus.READY_FOR_PICKUP);
+        first.setPickupOtpAttempts(0);
+        first.setPickupOtpHmac("hmac-a");
+        when(vendorOrderRepository.findByIdAndVendorProfileIdForUpdate(80L, 40L))
+                .thenReturn(Optional.of(first));
+        when(vendorOrderRepository.findByIdAndVendorProfileIdForUpdate(81L, 40L))
+                .thenReturn(Optional.empty());
+        when(vendorOrderPickupOtpService.isExpired(first)).thenReturn(false);
+        when(vendorOrderPickupOtpService.matches(first, "001234")).thenReturn(true);
+        doAnswer(invocation -> {
+            first.setPickupOtpCiphertext(null);
+            first.setPickupOtpHmac(null);
+            return null;
+        }).when(vendorOrderPickupOtpService).clear(first);
+        when(vendorOrderRepository.save(first)).thenReturn(first);
+
+        assertTrue(orderService.verifyVendorPickupOtp(80L, "001234", authentication).verified());
+        assertEquals(OrderStatus.COMPLETED, first.getStatus());
+        assertThrows(ResourceNotFoundException.class,
+                () -> orderService.verifyVendorPickupOtp(81L, "001234", authentication));
+        assertEquals(OrderStatus.READY_FOR_PICKUP, second.getStatus());
+        verify(vendorOrderPickupOtpService, never()).matches(second, "001234");
+    }
+
+    @Test
+    void expiredAndExhaustedPickupOtpsAreRejectedWithoutCompletion() {
+        givenVendorAuthentication(true, true);
+        VendorOrder order = vendorOrder(80L, vendorProfile, OrderStatus.READY_FOR_PICKUP);
+        order.setPickupOtpAttempts(0);
+        when(vendorOrderRepository.findByIdAndVendorProfileIdForUpdate(80L, 40L))
+                .thenReturn(Optional.of(order));
+        when(vendorOrderPickupOtpService.isExpired(order)).thenReturn(true);
+
+        VendorPickupOtpVerificationResponse expired = orderService.verifyVendorPickupOtp(
+                80L, "001234", authentication);
+        assertEquals(false, expired.verified());
+        assertEquals(OrderStatus.READY_FOR_PICKUP, order.getStatus());
+        assertEquals(VendorOrderPickupOtpService.MAX_ATTEMPTS, order.getPickupOtpAttempts());
+
+        order.setPickupOtpAttempts(VendorOrderPickupOtpService.MAX_ATTEMPTS);
+        VendorPickupOtpVerificationResponse limited = orderService.verifyVendorPickupOtp(
+                80L, "001234", authentication);
+        assertEquals(false, limited.verified());
+        verify(vendorOrderPickupOtpService, never()).matches(any(VendorOrder.class), anyString());
     }
 
     @Test
@@ -451,7 +667,7 @@ class OrderServiceTests {
         givenCheckout(List.of(item), List.of(product));
 
         assertThrows(IllegalArgumentException.class,
-                () -> orderService.placeOrder(checkoutRequest(), authentication));
+                () -> orderService.placeOrder(checkoutRequest(), "checkout-key-student-001", authentication));
 
         assertEquals(initialStock, product.getStock());
         verify(checkoutOrderRepository, never()).save(any(CheckoutOrder.class));
@@ -461,9 +677,11 @@ class OrderServiceTests {
 
     private void givenCheckout(List<CartItem> cartItems, List<Product> lockedProducts) {
         givenStudentAuthentication();
-        when(cartRepository.findByUserId(10L)).thenReturn(Optional.of(cart));
+        lenient().when(cartRepository.findByUserId(10L)).thenReturn(Optional.of(cart));
+        when(cartRepository.findByUserIdForUpdate(10L)).thenReturn(Optional.of(cart));
         when(cartItemRepository.findByCartIdOrderByIdAsc(20L)).thenReturn(cartItems);
         when(productRepository.findAllByIdInSortedForUpdate(anyCollection())).thenReturn(lockedProducts);
+        lenient().when(productRepository.findAllById(any())).thenReturn(lockedProducts);
         lenient().when(checkoutOrderRepository.existsByOrderNumber(anyString())).thenReturn(false);
         lenient().when(checkoutOrderRepository.save(any(CheckoutOrder.class))).thenAnswer(invocation -> {
             CheckoutOrder order = invocation.getArgument(0);
@@ -497,7 +715,14 @@ class OrderServiceTests {
         CheckoutRequest request = new CheckoutRequest();
         request.setPaymentMethod(PaymentMethod.CASH);
         request.setPickupNote("Student Centre counter");
+        request.setQuoteToken("quote-token-placeholder");
         return request;
+    }
+
+    private CheckoutOrderResponse placeCheckout() {
+        CheckoutRequest request = checkoutRequest();
+        request.setQuoteToken(orderService.quoteCheckout(authentication).quoteToken());
+        return orderService.placeOrder(request, "checkout-key-student-001", authentication);
     }
 
     private VendorOrderStatusUpdateRequest statusRequest(OrderStatus status, String note) {
@@ -602,7 +827,7 @@ class OrderServiceTests {
             case PENDING -> to == OrderStatus.ACCEPTED || to == OrderStatus.CANCELLED;
             case ACCEPTED -> to == OrderStatus.PREPARING || to == OrderStatus.CANCELLED;
             case PREPARING -> to == OrderStatus.READY_FOR_PICKUP;
-            case READY_FOR_PICKUP -> to == OrderStatus.COMPLETED;
+            case READY_FOR_PICKUP -> false;
             case COMPLETED, CANCELLED -> false;
         };
     }
