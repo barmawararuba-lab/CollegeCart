@@ -8,6 +8,8 @@ const PATHS = {
   'vendor-login': '/login/vendor',
   'vendor-register': '/register/vendor',
   'admin-login': '/login/admin',
+  'reset-password': '/reset-password',
+  'forgot-password': '/forgot-password',
   'vendor-pending': '/vendor/pending',
   'vendor-dashboard': '/vendor',
   'vendor-products': '/vendor/products',
@@ -40,6 +42,8 @@ const TABS_BY_PATH = {
   '/login/vendor': 'vendor-login',
   '/register/vendor': 'vendor-register',
   '/login/admin': 'admin-login',
+  '/reset-password': 'reset-password',
+  '/forgot-password': 'forgot-password',
   '/vendor/pending': 'vendor-pending',
   '/vendor': 'vendor-dashboard',
   '/vendor/dashboard': 'vendor-dashboard',
@@ -106,6 +110,8 @@ export function resolveTab(tab, user) {
   if (requested === 'login' || requested === 'register' || requested === 'vendor-login' || requested === 'vendor-register' || requested === 'admin-login') {
     return destination;
   }
+  if (requested === 'reset-password') return requested;
+  if (requested === 'forgot-password') return requested;
   if (STUDENT_TABS.has(requested) && user.role !== 'student') return destination;
   if (requested.startsWith('vendor-') && (user.role !== 'vendor' || destination !== 'vendor-dashboard')) return destination;
   if (requested.startsWith('admin-') && user.role !== 'admin') return destination;

@@ -14,7 +14,13 @@ export const VendorAuthPage = ({ mode = 'login', onNavigate }) => {
   const [businessName, setBusinessName] = useState('');
   const [contactName, setContactName] = useState('');
   const [phone, setPhone] = useState('');
-  const [category, setCategory] = useState('Books & Stationery');
+  const [shopDescription, setShopDescription] = useState('');
+  const [shopAddress, setShopAddress] = useState('');
+  const [gstNumber, setGstNumber] = useState('');
+  const [governmentIdType, setGovernmentIdType] = useState('');
+  const [governmentId, setGovernmentId] = useState(null);
+  const [businessProof, setBusinessProof] = useState(null);
+  const [shopPhoto, setShopPhoto] = useState(null);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -53,19 +59,29 @@ export const VendorAuthPage = ({ mode = 'login', onNavigate }) => {
         setError('Password and confirm password do not match.');
         return;
       }
+      if (!governmentIdType || !governmentId || !businessProof || !shopPhoto) {
+        setError('Choose an ID type and upload your government photo ID, business proof, and shop photo.');
+        return;
+      }
     }
 
     setLoading(true);
 
 try {
   if (isRegister) {
-    const result = await authService.registerVendor({
+    await authService.registerVendor({
       email: email.trim(),
       password,
       businessName: businessName.trim(),
       contactName: contactName.trim(),
       phone: phone.trim(),
-      category,
+      shopDescription: shopDescription.trim(),
+      shopAddress: shopAddress.trim(),
+      gstNumber: gstNumber.trim() || null,
+      governmentIdType,
+      governmentId,
+      businessProof,
+      shopPhoto,
     });
 
     setError(null);
@@ -142,15 +158,11 @@ try {
                   placeholder="Optional"
                 />
               </label>
-              <label className="block text-sm font-semibold">
-                What do you sell?
-                <select value={category} onChange={(e) => setCategory(e.target.value)} className="mt-1.5 w-full rounded-lg border border-[#D8C3AE] px-3 py-2.5 text-sm outline-none focus:border-[#633D29]">
-                  <option>Books & Stationery</option>
-                  <option>Electronics</option>
-                  <option>Dorm & Lifestyle</option>
-                  <option>Food & Daily Needs</option>
-                </select>
-              </label>
+              <label className="block text-sm font-semibold">Shop description<textarea value={shopDescription} onChange={(e) => setShopDescription(e.target.value)} maxLength={500} rows={3} className="mt-1.5 w-full rounded-lg border border-[#D8C3AE] px-3 py-2.5 text-sm" /></label>
+              <label className="block text-sm font-semibold">Business address<input required value={shopAddress} onChange={(e) => setShopAddress(e.target.value)} maxLength={200} className="mt-1.5 w-full rounded-lg border border-[#D8C3AE] px-3 py-2.5 text-sm" /></label>
+              <label className="block text-sm font-semibold">GST number (optional, if applicable)<input value={gstNumber} onChange={(e) => setGstNumber(e.target.value)} maxLength={15} className="mt-1.5 w-full rounded-lg border border-[#D8C3AE] px-3 py-2.5 text-sm" /></label>
+              <label className="block text-sm font-semibold">Government photo ID type<select required value={governmentIdType} onChange={(e) => setGovernmentIdType(e.target.value)} className="mt-1.5 w-full rounded-lg border border-[#D8C3AE] px-3 py-2.5 text-sm"><option value="">Select ID type</option><option value="PASSPORT">Passport</option><option value="DRIVING_LICENSE">Driving license</option><option value="NATIONAL_ID">National ID</option><option value="OTHER_GOVERNMENT_ID">Other government photo ID</option></select></label>
+              {[['governmentId', 'Government photo ID image', governmentId, setGovernmentId], ['businessProof', 'Business proof (PDF or image)', businessProof, setBusinessProof], ['shopPhoto', 'Shop photo (image)', shopPhoto, setShopPhoto]].map(([key, label, file, setter]) => <label key={key} className="block text-sm font-semibold">{label} <span className="text-[#9C4A32]">Required</span><input required type="file" accept={key === 'shopPhoto' || key === 'governmentId' ? 'image/jpeg,image/png,image/webp,image/gif' : 'application/pdf,image/jpeg,image/png,image/webp,image/gif'} onChange={(e) => setter(e.target.files?.[0] || null)} className="mt-1.5 block w-full text-sm" />{file && <span className="mt-1 block break-all text-xs font-normal text-[#633D29]">{file.name}</span>}</label>)}
             </>
           )}
 
@@ -210,6 +222,7 @@ try {
               {isRegister ? 'Vendor sign in' : 'Vendor registration'}
             </button>
           </p>
+          {!isRegister && <button type="button" onClick={() => onNavigate('forgot-password')} className="text-sm font-semibold text-[#633D29] underline">Forgot password?</button>}
         </form>
       </div>
     </div>

@@ -10,6 +10,7 @@ import com.collegecart.repository.UserRepository;
 import com.collegecart.repository.VendorProfileRepository;
 import com.collegecart.repository.VendorApplicationRevisionRepository;
 import com.collegecart.entity.VendorApplicationRevision;
+import com.collegecart.entity.VendorApplicationDocument;
 import com.collegecart.exception.InvalidCredentialsException;
 import com.collegecart.exception.DuplicateResourceException;
 
@@ -24,6 +25,7 @@ import java.util.Locale;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class AuthService {
@@ -34,6 +36,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final ActivityLogService activityLogService;
+    private final com.collegecart.repository.VendorApplicationDocumentRepository documentRepository;
 
     @Autowired
     public AuthService(
@@ -42,7 +45,8 @@ public class AuthService {
         VendorApplicationRevisionRepository revisionRepository,
         PasswordEncoder passwordEncoder,
         JwtService jwtService,
-        ActivityLogService activityLogService) {
+        ActivityLogService activityLogService,
+        com.collegecart.repository.VendorApplicationDocumentRepository documentRepository) {
 
     this.userRepository = userRepository;
     this.vendorProfileRepository = vendorProfileRepository;
@@ -50,6 +54,7 @@ public class AuthService {
     this.passwordEncoder = passwordEncoder;
     this.jwtService = jwtService;
     this.activityLogService = activityLogService;
+    this.documentRepository = documentRepository;
     }
 
     /** Compatibility constructor retained for tests that exercise authentication only. */
@@ -59,7 +64,7 @@ public class AuthService {
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
             ActivityLogService activityLogService) {
-        this(userRepository, vendorProfileRepository, null, passwordEncoder, jwtService, activityLogService);
+        this(userRepository, vendorProfileRepository, null, passwordEncoder, jwtService, activityLogService, null);
     }
 
     @Transactional
@@ -85,7 +90,10 @@ public class AuthService {
     }
 
     @Transactional
-    public void registerVendor(VendorRegistrationRequest request) {
+    public void registerVendor(VendorRegistrationRequest request, MultipartFile governmentId,
+            MultipartFile businessProof, MultipartFile shopPhoto) {
+
+        VendorApplicationDocumentService.validateRequiredFiles(governmentId, businessProof, shopPhoto);
 
         String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
 
@@ -111,7 +119,7 @@ public class AuthService {
         vendorProfile.setShopName(request.getShopName().trim());
         vendorProfile.setShopDescription(
                 request.getShopDescription());
-        vendorProfile.setShopAddress(request.getShopAddress());
+        vendorProfile.setShopAddress(request.getShopAddress().trim());
         vendorProfile.setApprovalStatus(ApprovalStatus.PENDING);
 
         VendorProfile savedProfile = vendorProfileRepository.save(vendorProfile);
@@ -126,9 +134,15 @@ public class AuthService {
         revision.setShopNameSnapshot(savedProfile.getShopName());
         revision.setShopDescriptionSnapshot(savedProfile.getShopDescription());
         revision.setShopAddressSnapshot(savedProfile.getShopAddress());
+        revision.setGovernmentIdType(request.getGovernmentIdType().trim());
+        revision.setGstNumberSnapshot(request.getGstNumber() == null || request.getGstNumber().isBlank()
+                ? null : request.getGstNumber().trim());
         revision.setSubmittedAt(LocalDateTime.now(ZoneOffset.UTC));
         revision.setLegacyImport(false);
-        revisionRepository.save(revision);
+        VendorApplicationRevision savedRevision = revisionRepository.save(revision);
+        documentRepository.save(VendorApplicationDocumentService.document(savedRevision.getId(), "GOVERNMENT_ID", governmentId));
+        documentRepository.save(VendorApplicationDocumentService.document(savedRevision.getId(), "BUSINESS_PROOF", businessProof));
+        documentRepository.save(VendorApplicationDocumentService.document(savedRevision.getId(), "SHOP_PHOTO", shopPhoto));
         activityLogService.record(
                 "VENDOR_REGISTERED",
                 savedUser.getFullName() + " registered vendor shop " + vendorProfile.getShopName() + ".",

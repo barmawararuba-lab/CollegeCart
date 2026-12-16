@@ -71,6 +71,12 @@ public class VendorApplicationRevision {
     @Column(name = "legacy_import", nullable = false)
     private boolean legacyImport;
 
+    @Column(name = "government_id_type", length = 50)
+    private String governmentIdType;
+
+    @Column(name = "gst_number_snapshot", length = 15)
+    private String gstNumberSnapshot;
+
     public Long getId() { return id; }
     public Long getVendorProfileId() { return vendorProfileId; }
     public void setVendorProfileId(Long vendorProfileId) { this.vendorProfileId = vendorProfileId; }
@@ -106,4 +112,8 @@ public class VendorApplicationRevision {
     public void setRejectionReason(String rejectionReason) { this.rejectionReason = rejectionReason; }
     public boolean isLegacyImport() { return legacyImport; }
     public void setLegacyImport(boolean legacyImport) { this.legacyImport = legacyImport; }
+    public String getGovernmentIdType() { return governmentIdType; }
+    public void setGovernmentIdType(String value) { governmentIdType = value; }
+    public String getGstNumberSnapshot() { return gstNumberSnapshot; }
+    public void setGstNumberSnapshot(String value) { gstNumberSnapshot = value; }
 }

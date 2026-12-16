@@ -3,7 +3,7 @@ import Avatar from '../../components/ui/Avatar'
 import { StatusBadge } from '../../components/ui/Badge'
 import Button from '../../components/ui/Button'
 import Modal from '../../components/ui/Modal'
-import { getVendorRevisions } from '../../api/adminApi'
+import { downloadVendorApplicationDocument, getVendorRevisions } from '../../api/adminApi'
 
 function dateLabel(value, legacy = false) {
   if (!value) return 'Not available in historical records'
@@ -60,12 +60,15 @@ export default function VendorDetailsModal({ vendor, busy, onClose, onApprove, o
               {revision.legacyImport ? <p className="mt-2 text-xs text-[#633D29]">Imported from available legacy records. Missing historical details are not inferred.</p> : null}
               <div className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
                 <p>Contact: {revision.contactName}</p><p>Email: {revision.contactEmail}</p>
+                <p>Government ID type: {revision.governmentIdType || 'Not available in historical records'}</p>
+                {revision.gstNumber ? <p>GST number: {revision.gstNumber}</p> : null}
                 <p>Phone: {revision.phone || 'Not provided'}</p><p>Shop: {revision.shopName}</p>
                 <p className="sm:col-span-2">Description: {revision.shopDescription || 'Not provided'}</p>
                 <p className="sm:col-span-2">Address: {revision.shopAddress || 'Not provided'}</p>
                 <p>Submitted: {dateLabel(revision.submittedAt, revision.legacyImport)}</p><p>Reviewed: {dateLabel(revision.reviewedAt, revision.legacyImport)}</p>
                 <p className="sm:col-span-2">Reviewer: {revision.reviewerName || 'Not available'}{revision.reviewerEmail ? ` (${revision.reviewerEmail})` : ''}</p>
                 {revision.rejectionReason ? <p className="sm:col-span-2"><strong>Rejection reason:</strong> {revision.rejectionReason}</p> : null}
+                {revision.documents?.length > 0 && <div className="sm:col-span-2 flex flex-wrap gap-2">{revision.documents.map((document) => <button key={document.id} type="button" onClick={() => downloadVendorApplicationDocument(document.id).catch((downloadError) => setError(downloadError.message))} className="rounded-lg border border-[#D8C3AE] px-3 py-2 text-xs font-semibold text-[#633D29]">View {document.documentType.replaceAll('_', ' ').toLowerCase()}</button>)}</div>}
               </div>
             </li>
           ))}

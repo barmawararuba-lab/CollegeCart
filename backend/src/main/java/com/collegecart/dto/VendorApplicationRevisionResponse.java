@@ -3,6 +3,7 @@ package com.collegecart.dto;
 import com.collegecart.entity.VendorApplicationRevision;
 import com.collegecart.enums.ApprovalStatus;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public class VendorApplicationRevisionResponse {
     private Long id;
@@ -23,6 +24,9 @@ public class VendorApplicationRevisionResponse {
     private String reviewerEmail;
     private String rejectionReason;
     private boolean legacyImport;
+    private String governmentIdType;
+    private String gstNumber;
+    private List<VendorApplicationDocumentResponse> documents = List.of();
 
     public VendorApplicationRevisionResponse(VendorApplicationRevision revision) {
         id = revision.getId();
@@ -43,6 +47,13 @@ public class VendorApplicationRevisionResponse {
         reviewerEmail = revision.getReviewerEmailSnapshot();
         rejectionReason = revision.getRejectionReason();
         legacyImport = revision.isLegacyImport();
+        governmentIdType = revision.getGovernmentIdType();
+        gstNumber = revision.getGstNumberSnapshot();
+    }
+
+    public VendorApplicationRevisionResponse(VendorApplicationRevision revision, List<VendorApplicationDocumentResponse> documents) {
+        this(revision);
+        this.documents = List.copyOf(documents);
     }
 
     public Long getId() { return id; }
@@ -63,4 +74,7 @@ public class VendorApplicationRevisionResponse {
     public String getReviewerEmail() { return reviewerEmail; }
     public String getRejectionReason() { return rejectionReason; }
     public boolean isLegacyImport() { return legacyImport; }
+    public String getGovernmentIdType() { return governmentIdType; }
+    public String getGstNumber() { return gstNumber; }
+    public List<VendorApplicationDocumentResponse> getDocuments() { return documents; }
 }

@@ -31,8 +31,16 @@ public class VendorRegistrationRequest {
     @Size(max = 500)
     private String shopDescription;
 
+    @NotBlank(message = "Shop address is required")
     @Size(max = 200)
     private String shopAddress;
+
+    @Size(max = 15)
+    private String gstNumber;
+
+    @jakarta.validation.constraints.NotBlank
+    @Size(max = 50)
+    private String governmentIdType;
 
     public VendorRegistrationRequest() {
     }
@@ -92,4 +100,9 @@ public class VendorRegistrationRequest {
     public void setShopAddress(String shopAddress) {
         this.shopAddress = shopAddress;
     }
+
+    public String getGovernmentIdType() { return governmentIdType; }
+    public void setGovernmentIdType(String governmentIdType) { this.governmentIdType = governmentIdType; }
+    public String getGstNumber() { return gstNumber; }
+    public void setGstNumber(String gstNumber) { this.gstNumber = gstNumber; }
 }

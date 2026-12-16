@@ -11,6 +11,8 @@ import PersistentMarketplacePage from './pages/marketplace/PersistentMarketplace
 import { OrdersPage } from './pages/orders/OrdersPage';
 import { ProfilePage } from './pages/profile/ProfilePage';
 import { LoginPage } from './pages/auth/LoginPage';
+import { PasswordResetPage } from './pages/auth/PasswordResetPage';
+import { ForgotPasswordPage } from './pages/auth/ForgotPasswordPage';
 import { RegisterPage } from './pages/auth/RegisterPage';
 import { RoleSelectPage } from './pages/auth/RoleSelectPage';
 import { VendorAuthPage } from './pages/auth/VendorAuthPage';
@@ -114,7 +116,7 @@ function AppContent() {
   const studentApp = isStudentAppTab(currentTab, user);
   const adminWorkspace = ['admin-dashboard', 'admin-vendors', 'admin-students', 'admin-users', 'admin-vendor-directory', 'admin-products', 'admin-orders', 'admin-analytics', 'admin-activity', 'admin-settings'].includes(currentTab);
   const vendorWorkspace = ['vendor-dashboard', 'vendor-products', 'vendor-orders'].includes(currentTab);
-  const authScreen = ['roles', 'login', 'register', 'vendor-login', 'vendor-register', 'admin-login'].includes(currentTab);
+  const authScreen = ['roles', 'login', 'register', 'vendor-login', 'vendor-register', 'admin-login', 'reset-password', 'forgot-password'].includes(currentTab);
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F7EFE5] text-[#321B12]">
@@ -187,6 +189,8 @@ function AppContent() {
         )}
 
         {currentTab === 'login' && <LoginPage onNavigate={handleTabChange} />}
+        {currentTab === 'reset-password' && <PasswordResetPage onNavigate={handleTabChange} />}
+        {currentTab === 'forgot-password' && <ForgotPasswordPage onNavigate={handleTabChange} />}
 
         {currentTab === 'register' && <RegisterPage onNavigate={handleTabChange} />}
 

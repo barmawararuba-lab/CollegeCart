@@ -13,13 +13,16 @@ import com.collegecart.exception.ConflictException;
 import com.collegecart.exception.ResourceNotFoundException;
 import com.collegecart.repository.UserRepository;
 import com.collegecart.repository.VendorApplicationRevisionRepository;
+import com.collegecart.repository.VendorApplicationDocumentRepository;
 import com.collegecart.repository.VendorProfileRepository;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -29,16 +32,26 @@ public class VendorProfileService {
     private final VendorApplicationRevisionRepository revisionRepository;
     private final UserRepository userRepository;
     private final ActivityLogService activityLogService;
+    private final VendorApplicationDocumentRepository documentRepository;
 
+    @Autowired
     public VendorProfileService(
             VendorProfileRepository vendorProfileRepository,
             VendorApplicationRevisionRepository revisionRepository,
             UserRepository userRepository,
-            ActivityLogService activityLogService) {
+            ActivityLogService activityLogService,
+            VendorApplicationDocumentRepository documentRepository) {
         this.vendorProfileRepository = vendorProfileRepository;
         this.revisionRepository = revisionRepository;
         this.userRepository = userRepository;
         this.activityLogService = activityLogService;
+        this.documentRepository = documentRepository;
+    }
+
+    public VendorProfileService(VendorProfileRepository vendorProfileRepository,
+            VendorApplicationRevisionRepository revisionRepository, UserRepository userRepository,
+            ActivityLogService activityLogService) {
+        this(vendorProfileRepository, revisionRepository, userRepository, activityLogService, null);
     }
 
     public Optional<VendorProfile> findByUserId(Long userId) {
@@ -62,7 +75,9 @@ public class VendorProfileService {
             throw new ResourceNotFoundException("Vendor profile not found");
         }
         return revisionRepository.findAllByVendorProfileIdOrderByRevisionNumberDesc(vendorId)
-                .stream().map(VendorApplicationRevisionResponse::new).toList();
+                .stream().map(revision -> new VendorApplicationRevisionResponse(revision,
+                        documentRepository.findMetadataByRevisionId(revision.getId()).stream()
+                                .map(com.collegecart.dto.VendorApplicationDocumentResponse::new).toList())).toList();
     }
 
     @Transactional(readOnly = true)
@@ -75,7 +90,9 @@ public class VendorProfileService {
 
     @Transactional
     public VendorApplicationStatusResponse resubmit(
-            VendorResubmissionRequest request, Authentication authentication) {
+            VendorResubmissionRequest request, MultipartFile governmentId,
+            MultipartFile businessProof, MultipartFile shopPhoto, Authentication authentication) {
+        VendorApplicationDocumentService.validateRequiredFiles(governmentId, businessProof, shopPhoto);
         User vendorUser = findVendorUser(authentication);
         VendorProfile lookup = vendorProfileRepository.findByUserId(vendorUser.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Vendor profile not found"));
@@ -113,9 +130,15 @@ public class VendorProfileService {
         next.setShopNameSnapshot(request.getShopName().trim());
         next.setShopDescriptionSnapshot(blankToNull(request.getShopDescription()));
         next.setShopAddressSnapshot(blankToNull(request.getShopAddress()));
+        next.setGovernmentIdType(request.getGovernmentIdType().trim());
+        next.setGstNumberSnapshot(request.getGstNumber() == null || request.getGstNumber().isBlank()
+                ? null : request.getGstNumber().trim());
         next.setSubmittedAt(utcNow());
         next.setLegacyImport(false);
-        revisionRepository.save(next);
+        VendorApplicationRevision savedNext = revisionRepository.save(next);
+        documentRepository.save(VendorApplicationDocumentService.document(savedNext.getId(), "GOVERNMENT_ID", governmentId));
+        documentRepository.save(VendorApplicationDocumentService.document(savedNext.getId(), "BUSINESS_PROOF", businessProof));
+        documentRepository.save(VendorApplicationDocumentService.document(savedNext.getId(), "SHOP_PHOTO", shopPhoto));
 
         profile.setShopName(next.getShopNameSnapshot());
         profile.setShopDescription(next.getShopDescriptionSnapshot());
@@ -190,7 +213,9 @@ public class VendorProfileService {
                 profile.getId(),
                 profile.getApprovalStatus(),
                 revisionRepository.findAllByVendorProfileIdOrderByRevisionNumberDesc(profile.getId())
-                        .stream().map(VendorApplicationRevisionResponse::new).toList());
+                        .stream().map(revision -> new VendorApplicationRevisionResponse(revision,
+                                documentRepository.findMetadataByRevisionId(revision.getId()).stream()
+                                        .map(com.collegecart.dto.VendorApplicationDocumentResponse::new).toList())).toList());
     }
 
     private User findVendorUser(Authentication authentication) {

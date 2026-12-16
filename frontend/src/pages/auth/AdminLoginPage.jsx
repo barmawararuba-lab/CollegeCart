@@ -109,6 +109,7 @@ export const AdminLoginPage = ({ onNavigate }) => {
             {loading ? 'Signing in…' : 'Sign in as admin'}
           </button>
         </form>
+        <button type="button" onClick={() => onNavigate('forgot-password')} className="mt-4 text-sm font-semibold text-[#633D29] underline">Forgot password?</button>
       </section>
     </div>
   );

@@ -1,4 +1,4 @@
-import { request } from './client'
+import { request, requestBlob } from './client'
 
 export async function getPlatformStats() {
   return null
@@ -41,6 +41,13 @@ function mapVendor(vendor) {
 export async function getVendorRevisions(id) {
   const revisions = await request(`/admin/vendors/${id}/revisions`)
   return Array.isArray(revisions) ? revisions : []
+}
+
+export async function downloadVendorApplicationDocument(documentId) {
+  const blob = await requestBlob(`/admin/vendor-documents/${documentId}`)
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a'); link.href = url; link.download = 'vendor-application-document'; link.click()
+  URL.revokeObjectURL(url)
 }
 
 export async function decideVendorApplication(id, decision, reason = null) {

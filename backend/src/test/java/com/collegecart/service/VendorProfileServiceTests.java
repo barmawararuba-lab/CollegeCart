@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 
 import com.collegecart.entity.User;
@@ -19,6 +20,7 @@ import com.collegecart.exception.ConflictException;
 import com.collegecart.repository.VendorProfileRepository;
 import com.collegecart.repository.VendorApplicationRevisionRepository;
 import com.collegecart.repository.UserRepository;
+import com.collegecart.repository.VendorApplicationDocumentRepository;
 import com.collegecart.entity.VendorApplicationRevision;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Lock;
@@ -31,6 +33,7 @@ import org.mockito.Mock;
 import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.core.Authentication;
+import org.springframework.mock.web.MockMultipartFile;
 
 @ExtendWith(MockitoExtension.class)
 class VendorProfileServiceTests {
@@ -38,6 +41,7 @@ class VendorProfileServiceTests {
     @Mock private VendorApplicationRevisionRepository revisionRepository;
     @Mock private UserRepository userRepository;
     @Mock private ActivityLogService activityLogService;
+    @Mock private VendorApplicationDocumentRepository documentRepository;
     @Mock private Authentication authentication;
     @InjectMocks private VendorProfileService service;
 
@@ -153,6 +157,8 @@ class VendorProfileServiceTests {
         when(revisionRepository.findLockedCurrentByVendorProfileId(4L)).thenReturn(Optional.of(rejected));
         when(revisionRepository.findFirstByVendorProfileIdOrderByRevisionNumberDesc(4L))
                 .thenReturn(Optional.of(rejected));
+        when(revisionRepository.save(any(VendorApplicationRevision.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
         when(revisionRepository.findAllByVendorProfileIdOrderByRevisionNumberDesc(4L))
                 .thenReturn(java.util.List.of(rejected));
 
@@ -163,8 +169,12 @@ class VendorProfileServiceTests {
         request.setShopName("Updated Shop");
         request.setShopDescription("Updated description");
         request.setShopAddress("Updated address");
+        request.setGovernmentIdType("PASSPORT");
+        MockMultipartFile id = new MockMultipartFile("governmentId", "id.png", "image/png", new byte[] {(byte) 137, 80, 78, 71, 13, 10, 26, 10});
+        MockMultipartFile proof = new MockMultipartFile("businessProof", "proof.pdf", "application/pdf", "%PDF-1.7".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        MockMultipartFile photo = new MockMultipartFile("shopPhoto", "shop.png", "image/png", new byte[] {(byte) 137, 80, 78, 71, 13, 10, 26, 10});
 
-        service.resubmit(request, authentication);
+        service.resubmit(request, id, proof, photo, authentication);
 
         assertFalse(rejected.isCurrent());
         assertEquals(ApprovalStatus.REJECTED, rejected.getStatus());
@@ -191,10 +201,12 @@ class VendorProfileServiceTests {
         assertEquals("Updated Shop", next.getShopNameSnapshot());
         assertEquals("Updated description", next.getShopDescriptionSnapshot());
         assertEquals("Updated address", next.getShopAddressSnapshot());
+        assertEquals("PASSPORT", next.getGovernmentIdType());
         assertNotNull(next.getSubmittedAt());
         assertFalse(next.isLegacyImport());
         verify(vendorProfileRepository).save(profile);
         verify(activityLogService).record(any(), any(), any(), any());
+        verify(documentRepository, times(3)).save(any());
     }
 
     private VendorProfile profile(Long id, ApprovalStatus status) {

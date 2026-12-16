@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Clock3, ShieldCheck } from 'lucide-react';
 import Button from '../../components/ui/Button';
-import { getMyVendorApplication, resubmitVendorApplication } from '../../api/vendorApplicationApi';
+import { downloadVendorApplicationDocument, getMyVendorApplication, resubmitVendorApplication } from '../../api/vendorApplicationApi';
 
 const blankApplication = {
-  contactName: '', contactEmail: '', phone: '', shopName: '', shopDescription: '', shopAddress: '',
+  contactName: '', contactEmail: '', phone: '', shopName: '', shopDescription: '', shopAddress: '', governmentIdType: '', gstNumber: '',
 };
 
 function dateLabel(value, legacy = false) {
@@ -20,6 +20,7 @@ export const VendorPendingPage = ({ user }) => {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
+  const [uploads, setUploads] = useState({ governmentId: null, businessProof: null, shopPhoto: null });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -36,6 +37,8 @@ export const VendorPendingPage = ({ user }) => {
           shopName: current.shopName || '',
           shopDescription: current.shopDescription || '',
           shopAddress: current.shopAddress || '',
+          governmentIdType: current.governmentIdType || '',
+          gstNumber: current.gstNumber || '',
         });
       }
     } catch (loadError) {
@@ -60,6 +63,9 @@ export const VendorPendingPage = ({ user }) => {
         shopName: form.shopName.trim(),
         shopDescription: form.shopDescription.trim() || null,
         shopAddress: form.shopAddress.trim() || null,
+        governmentIdType: form.governmentIdType,
+        gstNumber: form.gstNumber.trim() || null,
+        ...uploads,
       });
       setApplication(updated);
       setNotice('Your new application revision was submitted. It is now waiting for admin review.');
@@ -113,13 +119,16 @@ export const VendorPendingPage = ({ user }) => {
           <div className="grid gap-4 sm:grid-cols-2">
             {[
               ['contactName', 'Contact name', 100], ['contactEmail', 'Contact email', 150], ['phone', 'Phone', 15],
-              ['shopName', 'Shop name', 100], ['shopAddress', 'Shop address', 200],
+              ['shopName', 'Shop name', 100], ['shopAddress', 'Business address', 200],
             ].map(([name, label, maxLength]) => <label key={name} className="block text-sm font-semibold text-[#321B12]">{label}
-              <input required={['contactName', 'contactEmail', 'shopName'].includes(name)} type={name === 'contactEmail' ? 'email' : 'text'} maxLength={maxLength} value={form[name]} onChange={(event) => setForm((previous) => ({ ...previous, [name]: event.target.value }))} className="mt-1.5 w-full rounded-lg border border-[#D8C3AE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#633D29]" />
+              <input required={['contactName', 'contactEmail', 'shopName', 'shopAddress'].includes(name)} type={name === 'contactEmail' ? 'email' : 'text'} maxLength={maxLength} value={form[name]} onChange={(event) => setForm((previous) => ({ ...previous, [name]: event.target.value }))} className="mt-1.5 w-full rounded-lg border border-[#D8C3AE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#633D29]" />
             </label>)}
             <label className="block text-sm font-semibold text-[#321B12] sm:col-span-2">Shop description
               <textarea maxLength={500} rows={4} value={form.shopDescription} onChange={(event) => setForm((previous) => ({ ...previous, shopDescription: event.target.value }))} className="mt-1.5 w-full rounded-lg border border-[#D8C3AE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#633D29]" />
             </label>
+            <label className="block text-sm font-semibold text-[#321B12]">Government photo ID type<select required value={form.governmentIdType} onChange={(event) => setForm((previous) => ({ ...previous, governmentIdType: event.target.value }))} className="mt-1.5 w-full rounded-lg border border-[#D8C3AE] px-3 py-2.5"><option value="">Select ID type</option><option value="PASSPORT">Passport</option><option value="DRIVING_LICENSE">Driving license</option><option value="NATIONAL_ID">National ID</option><option value="OTHER_GOVERNMENT_ID">Other government photo ID</option></select></label>
+            <label className="block text-sm font-semibold text-[#321B12] sm:col-span-2">GST number (optional, if applicable)<input maxLength={15} value={form.gstNumber} onChange={(event) => setForm((previous) => ({ ...previous, gstNumber: event.target.value }))} className="mt-1.5 w-full rounded-lg border border-[#D8C3AE] bg-white px-3 py-2.5 text-sm outline-none focus:border-[#633D29]" /></label>
+            {[['governmentId', 'Government photo ID image'], ['businessProof', 'Business proof (PDF or image)'], ['shopPhoto', 'Shop photo (image)']].map(([key, label]) => <label key={key} className="block text-sm font-semibold text-[#321B12] sm:col-span-2">{label} <span className="text-[#9C4A32]">Required for every revision</span><input required type="file" accept={key === 'shopPhoto' || key === 'governmentId' ? 'image/jpeg,image/png,image/webp,image/gif' : 'application/pdf,image/jpeg,image/png,image/webp,image/gif'} onChange={(event) => setUploads((previous) => ({ ...previous, [key]: event.target.files?.[0] || null }))} className="mt-1.5 block w-full text-sm" /></label>)}
           </div>
           <Button type="submit" variant="primary" disabled={saving}>{saving ? 'Submitting…' : 'Submit new revision'}</Button>
         </form> : null}
@@ -134,6 +143,9 @@ export const VendorPendingPage = ({ user }) => {
               <p className="text-xs text-[#633D29]">Reviewed: {dateLabel(revision.reviewedAt, revision.legacyImport)}</p>
               {revision.reviewerName ? <p className="text-xs text-[#633D29]">Reviewer: {revision.reviewerName}{revision.reviewerEmail ? ` (${revision.reviewerEmail})` : ''}</p> : null}
               {revision.rejectionReason ? <p className="mt-2 whitespace-pre-wrap text-sm text-[#4C2D1F]"><strong>Reason:</strong> {revision.rejectionReason}</p> : null}
+              <p className="mt-2 text-xs text-[#633D29]">Government ID type: {revision.governmentIdType || 'Not available in historical records'}</p>
+              {revision.gstNumber && <p className="mt-1 text-xs text-[#633D29]">GST: {revision.gstNumber}</p>}
+              {revision.documents?.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{revision.documents.map((document) => <button type="button" key={document.id} onClick={() => downloadVendorApplicationDocument(document.id).catch((downloadError) => setError(downloadError.message))} className="rounded-lg border border-[#D8C3AE] px-3 py-2 text-xs font-semibold text-[#633D29]">View {document.documentType.replaceAll('_', ' ').toLowerCase()}</button>)}</div>}
             </li>)}
           </ol> : <p className="mt-2 text-sm text-[#633D29]">No application revisions are available.</p>}
         </section>

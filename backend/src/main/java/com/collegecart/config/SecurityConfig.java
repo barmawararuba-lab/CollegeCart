@@ -16,6 +16,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -30,13 +31,15 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Arrays;
 import java.util.stream.Collectors;
+
 import org.springframework.beans.factory.annotation.Value;
 
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
 
-    private static final Logger logger = LoggerFactory.getLogger(SecurityConfig.class);
+    private static final Logger logger =
+            LoggerFactory.getLogger(SecurityConfig.class);
 
     @Bean
     public JwtAuthenticationFilter jwtAuthenticationFilter(
@@ -56,8 +59,12 @@ public class SecurityConfig {
     public CorsConfigurationSource corsConfigurationSource(
             @Value("${COLLEGECART_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174}")
             String configuredOrigins) {
+
         CorsConfiguration configuration = new CorsConfiguration();
-        configuration.setAllowedOrigins(parseAllowedOrigins(configuredOrigins));
+
+        configuration.setAllowedOrigins(
+                parseAllowedOrigins(configuredOrigins)
+        );
 
         configuration.setAllowedMethods(
                 List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
@@ -78,34 +85,57 @@ public class SecurityConfig {
     }
 
     static List<String> parseAllowedOrigins(String configuredOrigins) {
+
         if (configuredOrigins == null || configuredOrigins.isBlank()) {
-            throw new IllegalStateException("COLLEGECART_CORS_ALLOWED_ORIGINS must contain at least one origin");
+            throw new IllegalStateException(
+                    "COLLEGECART_CORS_ALLOWED_ORIGINS must contain at least one origin"
+            );
         }
+
         List<String> origins = Arrays.stream(configuredOrigins.split(",", -1))
                 .map(String::trim)
                 .filter(origin -> !origin.isEmpty())
                 .peek(origin -> {
+
                     if (origin.contains("*")) {
-                        throw new IllegalStateException("Wildcard CORS origins are not allowed with credentials");
+                        throw new IllegalStateException(
+                                "Wildcard CORS origins are not allowed with credentials"
+                        );
                     }
+
                     try {
                         URI uri = new URI(origin);
+
                         if (!List.of("http", "https").contains(uri.getScheme())
-                                || uri.getHost() == null || uri.getRawUserInfo() != null
-                                || (uri.getRawPath() != null && !uri.getRawPath().isEmpty()
+                                || uri.getHost() == null
+                                || uri.getRawUserInfo() != null
+                                || (uri.getRawPath() != null
+                                    && !uri.getRawPath().isEmpty()
                                     && !uri.getRawPath().equals("/"))
-                                || uri.getRawQuery() != null || uri.getRawFragment() != null) {
-                            throw new IllegalStateException("Invalid CORS origin: " + origin);
+                                || uri.getRawQuery() != null
+                                || uri.getRawFragment() != null) {
+
+                            throw new IllegalStateException(
+                                    "Invalid CORS origin: " + origin
+                            );
                         }
+
                     } catch (URISyntaxException exception) {
-                        throw new IllegalStateException("Invalid CORS origin: " + origin, exception);
+                        throw new IllegalStateException(
+                                "Invalid CORS origin: " + origin,
+                                exception
+                        );
                     }
                 })
                 .distinct()
                 .collect(Collectors.toList());
+
         if (origins.isEmpty()) {
-            throw new IllegalStateException("COLLEGECART_CORS_ALLOWED_ORIGINS must contain at least one origin");
+            throw new IllegalStateException(
+                    "COLLEGECART_CORS_ALLOWED_ORIGINS must contain at least one origin"
+            );
         }
+
         return origins;
     }
 
@@ -127,33 +157,58 @@ public class SecurityConfig {
             )
 
             .authorizeHttpRequests(auth -> auth
+
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/uploads/**").permitAll()
+
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/uploads/**"
+                ).permitAll()
+
                 .requestMatchers(
                     HttpMethod.POST,
                     "/api/auth/register/student",
                     "/api/auth/register/vendor",
-                    "/api/auth/login"
+                    "/api/auth/login",
+                    "/api/auth/forgot-password",
+                    "/api/auth/reset-password"
                 ).permitAll()
+
                 .anyRequest().authenticated()
             )
 
             .exceptionHandling(exception -> exception
+
                 .authenticationEntryPoint((request, response, authException) -> {
-                    if (request.getRequestURI().startsWith("/api/secondhand/listings")) {
-                        logger.warn("MARKETPLACE_AUTH: NO_AUTHENTICATED_PRINCIPAL");
+
+                    if (request.getRequestURI()
+                            .startsWith("/api/secondhand/listings")) {
+                        logger.warn(
+                                "MARKETPLACE_AUTH: NO_AUTHENTICATED_PRINCIPAL"
+                        );
                     }
+
                     response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
                     response.setContentType("application/json");
-                    response.getWriter().write("{\"error\":\"Unauthorized\"}");
+                    response.getWriter().write(
+                            "{\"error\":\"Unauthorized\"}"
+                    );
                 })
+
                 .accessDeniedHandler((request, response, accessDeniedException) -> {
-                    if (request.getRequestURI().startsWith("/api/secondhand/listings")) {
-                        logger.warn("MARKETPLACE_AUTH: ROLE_FORBIDDEN");
+
+                    if (request.getRequestURI()
+                            .startsWith("/api/secondhand/listings")) {
+                        logger.warn(
+                                "MARKETPLACE_AUTH: ROLE_FORBIDDEN"
+                        );
                     }
+
                     response.setStatus(HttpServletResponse.SC_FORBIDDEN);
                     response.setContentType("application/json");
-                    response.getWriter().write("{\"error\":\"Forbidden\"}");
+                    response.getWriter().write(
+                            "{\"error\":\"Forbidden\"}"
+                    );
                 })
             )
 

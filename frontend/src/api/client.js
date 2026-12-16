@@ -18,11 +18,11 @@ export async function request(path, { method = 'GET', body, headers = {}, includ
     const response = await fetch(`${API_BASE_URL}${path}`, {
       method,
       headers: {
-        'Content-Type': 'application/json',
+        ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...headers,
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
       ...(controller ? { signal: controller.signal } : {}),
     })
 
@@ -70,4 +70,21 @@ export async function request(path, { method = 'GET', body, headers = {}, includ
   } finally {
     if (timeoutId) clearTimeout(timeoutId)
   }
+}
+
+export async function requestBlob(path) {
+  const token = localStorage.getItem('collegecart_token')
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  })
+  if (!response.ok) {
+    if (response.status === 401 && token) {
+      let role = 'student'
+      try { role = JSON.parse(localStorage.getItem('collegecart_user') || '{}').role || role } catch { /* Use the safe student fallback. */ }
+      expireSessionForResponse(response.status, token, localStorage.getItem('collegecart_token'), role,
+        (detail) => window.dispatchEvent(new CustomEvent('collegecart:session-expired', { detail })))
+    }
+    throw new ApiError(response.status === 403 ? 'You cannot access this application document.' : 'Document download failed.', response.status)
+  }
+  return response.blob()
 }

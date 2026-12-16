@@ -187,18 +187,25 @@ export const authService = {
 
   async registerVendor(userData) {
     try {
+      const body = new FormData();
+      body.append('application', new Blob([JSON.stringify({
+        fullName: userData.fullName || userData.contactName,
+        email: userData.email,
+        password: userData.password,
+        phoneNumber: userData.phoneNumber || userData.phone || null,
+        shopName: userData.shopName || userData.businessName,
+        shopDescription: userData.shopDescription || '',
+        shopAddress: userData.shopAddress || '',
+        governmentIdType: userData.governmentIdType,
+        gstNumber: userData.gstNumber || null,
+      })], { type: 'application/json' }));
+      body.append('governmentId', userData.governmentId);
+      body.append('businessProof', userData.businessProof);
+      body.append('shopPhoto', userData.shopPhoto);
       const data = await apiRequest('/auth/register/vendor', {
         method: 'POST',
         includeAuth: false,
-        body: {
-          fullName: userData.fullName || userData.contactName,
-          email: userData.email,
-          password: userData.password,
-          phoneNumber: userData.phoneNumber || userData.phone || null,
-          shopName: userData.shopName || userData.businessName,
-          shopDescription: userData.shopDescription || userData.category || '',
-          shopAddress: userData.shopAddress || '',
-        },
+        body,
       });
 
       return {
@@ -221,17 +228,22 @@ export const authService = {
     try {
       await apiRequest('/auth/forgot-password', {
         method: 'POST',
+        includeAuth: false,
         body: { email },
       });
 
       return {
         success: true,
-        message: 'Reset link sent to your college email.',
+        message: 'If an active account matches that address, password reset instructions will be sent.',
         source: 'backend',
       };
     } catch (err) {
       throw authError(err, 'Password reset is unavailable right now.');
     }
+  },
+
+  async resetPassword(token, newPassword) {
+    return apiRequest('/auth/reset-password', { method: 'POST', includeAuth: false, body: { token, newPassword } });
   },
 
   async verifyCollegeEmail(email, code) {

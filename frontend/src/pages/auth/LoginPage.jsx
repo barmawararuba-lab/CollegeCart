@@ -68,7 +68,7 @@ export const LoginPage = ({ onNavigate }) => {
       const res = await authService.forgotPassword(forgotEmail.trim());
       setForgotStatus({
         type: 'success',
-        text: res.message || `Password reset instructions dispatched to ${forgotEmail}.`
+        text: res.message || 'If an active account matches that address, password reset instructions will be sent.'
       });
     } catch (err) {
       setForgotStatus({ type: 'error', text: err.message || 'Could not initiate password reset.' });
