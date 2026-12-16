@@ -77,7 +77,7 @@ public class PasswordResetService {
                     + java.net.URLEncoder.encode(token, StandardCharsets.UTF_8));
             mail.send(message);
         } catch (RuntimeException exception) {
-            log.warn("Password reset email could not be delivered");
+            log.warn("Password reset email could not be delivered", exception);
         }
     }
 
